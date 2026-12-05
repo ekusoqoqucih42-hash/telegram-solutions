@@ -20,6 +20,7 @@ DB_PATH = os.path.join(BASE_DIR, "dashboard_data.db")
 os.makedirs(TEMPLATES_DIR, exist_ok=True)
 
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "2026")
+AUTO_CLEANUP_AFTER_RUN = True
 
 DEFAULT_FIREBASE_URL = (
     os.environ.get(
@@ -84,7 +85,7 @@ def add_log(level: str, msg: str):
     timestamp = time.strftime("%I:%M:%S %p")
     with state_lock:
         state["logs"].append({"time": timestamp, "level": level, "msg": msg})
-        if len(state["logs"]) > 500:
+        if len(state["logs"]) > 300:
             state["logs"].pop(0)
 
 
@@ -232,6 +233,23 @@ def delete_session_from_db(name: str):
     conn.commit()
     conn.close()
     fb_delete(f"sessions/{name}")
+
+
+def cleanup_processed_sessions(names: list[str]):
+    if not names:
+        return
+    conn = sqlite3.connect(DB_PATH)
+    for n in names:
+        clean_n = safe_name(n)
+        if clean_n:
+            conn.execute("DELETE FROM sessions WHERE name = ?", (clean_n,))
+            fb_delete(f"sessions/{clean_n}")
+    conn.commit()
+    try:
+        conn.execute("VACUUM")
+    except Exception:
+        pass
+    conn.close()
 
 
 def sync_all_sessions_map() -> dict[str, bytes]:
@@ -547,6 +565,12 @@ def worker_loop(accounts: list[str], session_map: dict[str, bytes], module_code:
         loop.run_until_complete(run_pool(accounts, session_map, module_code, opts, api_id, api_hash))
     finally:
         loop.close()
+        if AUTO_CLEANUP_AFTER_RUN:
+            try:
+                cleanup_processed_sessions(accounts)
+                add_log("INF", f"Cleaned up {len(accounts)} session(s) from Database.")
+            except Exception as exc:
+                add_log("ERR", f"Cleanup warning: {exc}")
         with state_lock:
             state["running"] = False
         if state["stop_requested"]:
@@ -606,7 +630,7 @@ def api_start():
         })
 
     add_log("INF", "STC configuration processed successfully")
-    add_log("INF", f"Starting {module_code} on {len(accounts)} account(s) (pool={max(1, min(15, int(opts['max_concurrent'] or 1)))})...")
+    add_log("INF", f"Starting {module_code} on {len(accounts)} account(s)...")
     threading.Thread(
         target=worker_loop,
         args=(accounts, session_map, module_code, opts, int(api_id_str), api_hash),
