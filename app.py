@@ -37,7 +37,6 @@ STATE = {
     "stats": {"sent": 0, "failed": 0, "skipped_flood": 0},
     "saved_sessions": [],
     "last_config": {},
-    "active_tab": "reporter",
 }
 STATE_LOCK = threading.Lock()
 
@@ -512,18 +511,35 @@ DASHBOARD_HTML = """
       background: #132a27; color: #cbd5e1; border: 1px solid #224944;
       padding: 4px 10px; border-radius: 5px; text-decoration: none; font-size: 12px;
     }
-    .layout { display: grid; grid-template-columns: 210px 1fr 1.15fr; min-height: calc(100vh - 44px); }
+    .layout { display: grid; grid-template-columns: 235px 1fr 1.15fr; min-height: calc(100vh - 44px); }
+
     .sidebar {
       background: #081515; border-right: 1px solid #13312d; padding: 10px 8px;
-      display: flex; flex-direction: column; gap: 4px;
+      display: flex; flex-direction: column; gap: 2px; overflow-y: auto;
     }
-    .nav-title { font-size: 10px; letter-spacing: 0.08em; color: #5f8780; padding: 6px 8px 2px; text-transform: uppercase; }
-    .nav-btn {
-      width: 100%; text-align: left; background: transparent; color: #9ec2bb;
-      border: 1px solid transparent; border-radius: 6px; padding: 8px 10px; cursor: pointer; font-size: 12px;
+    .side-group-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      background: transparent; color: #9ec2bb; border: 1px solid transparent;
+      border-radius: 6px; padding: 7px 9px; cursor: pointer; font-size: 12px; text-align: left;
     }
-    .nav-btn:hover { background: #0d2220; color: #ecfdf5; }
-    .nav-btn.active { background: #0e2a27; color: #34d399; border-color: #164e46; font-weight: 600; }
+    .side-group-btn:hover { background: #0d2220; color: #ecfdf5; }
+    .side-group-btn.open { color: #d8ece8; }
+    .side-sub {
+      display: flex; flex-direction: column; gap: 2px;
+      margin: 2px 0 4px 10px; padding-left: 8px; border-left: 1px solid #143632;
+    }
+    .side-sub.collapsed { display: none; }
+    .side-item {
+      width: 100%; text-align: left; background: transparent; color: #8cb3ac;
+      border: 1px solid transparent; border-radius: 5px; padding: 6px 9px;
+      cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .side-item:hover { background: #0c201e; color: #ecfdf5; }
+    .side-item.active {
+      background: #0e2d29; color: #34d399; border-color: #16544b;
+      font-weight: 600; box-shadow: inset 3px 0 0 #10b981;
+    }
+    .chev { font-size: 10px; color: #678f88; }
 
     .center-pane { padding: 12px; border-right: 1px solid #13312d; overflow-y: auto; }
     .right-pane { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
@@ -575,11 +591,10 @@ DASHBOARD_HTML = """
       background: #050e0e; border: 1px solid #13312d; border-radius: 6px;
       padding: 10px; color: #6ee7b7; font-size: 11px; overflow-y: auto; line-height: 1.45;
     }
-    .hint { font-size: 11px; color: #789e97; line-height: 1.4; margin-top: 6px; }
+    .hint { font-size: 11px; color: #789e97; line-height: 1.45; margin-top: 6px; }
     @media (max-width: 900px) {
       .layout { grid-template-columns: 1fr; }
-      .sidebar { flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid #13312d; }
-      .nav-btn { width: auto; }
+      .sidebar { border-right: none; border-bottom: 1px solid #13312d; max-height: 240px; }
       .center-pane { border-right: none; border-bottom: 1px solid #13312d; }
     }
   </style>
@@ -587,7 +602,7 @@ DASHBOARD_HTML = """
 <body>
   <div class="topbar">
     <div class="topbar-left">
-      <span>Telegram Expert</span>
+      <span>[777] - Telegram Expert</span>
       <span class="badge">DB: Firebase</span>
       <span id="jobBadge" class="badge">{{ "RUNNING" if running else "IDLE" }}</span>
     </div>
@@ -598,14 +613,107 @@ DASHBOARD_HTML = """
   </div>
 
   <div class="layout">
-    <div class="sidebar">
-      <div class="nav-title">Special Modules</div>
-      <button class="nav-btn active" onclick="switchTab('reporter', this)">Reporter</button>
-      <button class="nav-btn" onclick="switchTab('accounts', this)">Accounts & Sessions</button>
-      <button class="nav-btn" onclick="switchTab('envinfo', this)">API & Status</button>
-    </div>
+    <aside class="sidebar">
+      <button type="button" class="side-group-btn" onclick="toggleGroup('grp-acc', this)">
+        <span>Accounts Panel</span><span class="chev">▾</span>
+      </button>
+      <div id="grp-acc" class="side-sub collapsed">
+        <button type="button" class="side-item" onclick="openModule('accounts', 'Accounts Panel', this)">Saved Sessions</button>
+        <button type="button" class="side-item" onclick="openModule('envinfo', 'API & Runtime Status', this)">API Credentials</button>
+      </div>
 
-    <div class="center-pane">
+      <button type="button" class="side-group-btn" onclick="toggleGroup('grp-act', this)">
+        <span>Account Actions</span><span class="chev">▾</span>
+      </button>
+      <div id="grp-act" class="side-sub collapsed">
+        <button type="button" class="side-item" onclick="openModule('info', 'Account Actions', this)">Profile & Session Check</button>
+      </div>
+
+      <button type="button" class="side-group-btn" onclick="toggleGroup('grp-reg', this)">
+        <span>Auto-Registration</span><span class="chev">▾</span>
+      </button>
+      <div id="grp-reg" class="side-sub collapsed">
+        <button type="button" class="side-item" onclick="openModule('info', 'Auto-Registration', this)">Registration Module</button>
+      </div>
+
+      <button type="button" class="side-group-btn" onclick="toggleGroup('grp-scr', this)">
+        <span>Audience Scraper</span><span class="chev">▾</span>
+      </button>
+      <div id="grp-scr" class="side-sub collapsed">
+        <button type="button" class="side-item" onclick="openModule('info', 'Audience Scraper', this)">Member Parser</button>
+      </div>
+
+      <button type="button" class="side-group-btn" onclick="toggleGroup('grp-inv', this)">
+        <span>Invite</span><span class="chev">▾</span>
+      </button>
+      <div id="grp-inv" class="side-sub collapsed">
+        <button type="button" class="side-item" onclick="openModule('info', 'Invite', this)">Chat Inviter</button>
+      </div>
+
+      <button type="button" class="side-group-btn" onclick="toggleGroup('grp-sms', this)">
+        <span>SMS Sending</span><span class="chev">▾</span>
+      </button>
+      <div id="grp-sms" class="side-sub collapsed">
+        <button type="button" class="side-item" onclick="openModule('info', 'SMS Sending', this)">SMS Gateway</button>
+      </div>
+
+      <button type="button" class="side-group-btn" onclick="toggleGroup('grp-phn', this)">
+        <span>Phone Numbers</span><span class="chev">▾</span>
+      </button>
+      <div id="grp-phn" class="side-sub collapsed">
+        <button type="button" class="side-item" onclick="openModule('info', 'Phone Numbers', this)">Number Checker</button>
+      </div>
+
+      <button type="button" class="side-group-btn" onclick="toggleGroup('grp-bst', this)">
+        <span>Boost</span><span class="chev">▾</span>
+      </button>
+      <div id="grp-bst" class="side-sub collapsed">
+        <button type="button" class="side-item" onclick="openModule('info', 'Boost', this)">Views / Reactions</button>
+      </div>
+
+      <button type="button" class="side-group-btn" onclick="toggleGroup('grp-cnt', this)">
+        <span>Contact Book</span><span class="chev">▾</span>
+      </button>
+      <div id="grp-cnt" class="side-sub collapsed">
+        <button type="button" class="side-item" onclick="openModule('info', 'Contact Book', this)">Contacts Manager</button>
+      </div>
+
+      <button type="button" class="side-group-btn" onclick="toggleGroup('grp-str', this)">
+        <span>Stories</span><span class="chev">▾</span>
+      </button>
+      <div id="grp-str" class="side-sub collapsed">
+        <button type="button" class="side-item" onclick="openModule('info', 'Stories', this)">Story Actions</button>
+      </div>
+
+      <button type="button" class="side-group-btn" onclick="toggleGroup('grp-rep', this)">
+        <span>Reports</span><span class="chev">▾</span>
+      </button>
+      <div id="grp-rep" class="side-sub collapsed">
+        <button type="button" class="side-item" onclick="openModule('info', 'Reports', this)">Run History</button>
+      </div>
+
+      <button type="button" class="side-group-btn open" onclick="toggleGroup('grp-special', this)">
+        <span>Special Modules</span><span class="chev">▾</span>
+      </button>
+      <div id="grp-special" class="side-sub">
+        <button type="button" class="side-item" onclick="openModule('info', 'Session Duplicator', this)">Session Duplicator</button>
+        <button type="button" class="side-item" onclick="openModule('info', 'Converter (TDesktop)', this)">Converter (TDesktop)</button>
+        <button type="button" class="side-item" onclick="openModule('info', 'Account Booster', this)">Account Booster</button>
+        <button type="button" class="side-item" onclick="openModule('info', 'Forwarder', this)">Forwarder</button>
+        <button type="button" class="side-item active" id="nav-reporter" onclick="openModule('reporter', 'Reporter', this)">Reporter</button>
+        <button type="button" class="side-item" onclick="openModule('info', 'Chat Cloner', this)">Chat Cloner</button>
+        <button type="button" class="side-item" onclick="openModule('info', 'Channel Cloner', this)">Channel Cloner</button>
+        <button type="button" class="side-item" onclick="openModule('info', 'Interceptor', this)">Interceptor</button>
+        <button type="button" class="side-item" onclick="openModule('info', 'Add Admins', this)">Add Admins</button>
+        <button type="button" class="side-item" onclick="openModule('info', 'Remove Admins', this)">Remove Admins</button>
+      </div>
+
+      <button type="button" class="side-item" style="margin-top:4px;" onclick="openModule('info', 'Proxy Pool Checker', this)">Proxy Pool Checker</button>
+      <button type="button" class="side-item" onclick="openModule('info', 'Proxies', this)">Proxies</button>
+      <button type="button" class="side-item" onclick="openModule('info', 'Partners', this)">Partners</button>
+    </aside>
+
+    <main class="center-pane">
       <div id="tab-reporter">
         <div class="panel">
           <div class="panel-title">
@@ -707,9 +815,21 @@ DASHBOARD_HTML = """
           </div>
         </div>
       </div>
-    </div>
 
-    <div class="right-pane">
+      <div id="tab-info" style="display:none;">
+        <div class="panel">
+          <div class="panel-title"><span id="infoTitle">Module</span></div>
+          <div class="hint">
+            This sidebar item is ready in the navigation layout. Switch back to <strong>Reporter</strong> or <strong>Saved Sessions</strong> anytime to run tasks or manage Firebase sessions.
+          </div>
+          <div style="margin-top:10px;">
+            <button type="button" class="btn-go" onclick="openModule('reporter', 'Reporter', document.getElementById('nav-reporter'))">Back to Reporter</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <section class="right-pane">
       <div class="panel" style="margin-bottom:0;">
         <div class="panel-title"><span>Target Links (one per line: message, channel, group, or user)</span></div>
         <textarea id="links" rows="4" placeholder="https://t.me/channel_name/123&#10;https://t.me/c/1234567890/12&#10;https://t.me/username">{{ cfg.get("links", "") }}</textarea>
@@ -741,15 +861,25 @@ DASHBOARD_HTML = """
         </div>
         <pre id="logs"></pre>
       </div>
-    </div>
+    </section>
   </div>
 
 <script>
-function switchTab(tabName, btnEl) {
-  ['reporter', 'accounts', 'envinfo'].forEach(t => {
+function toggleGroup(groupId, btnEl) {
+  const el = document.getElementById(groupId);
+  if (!el) return;
+  el.classList.toggle('collapsed');
+  if (btnEl) btnEl.classList.toggle('open');
+}
+
+function openModule(tabName, titleText, btnEl) {
+  ['reporter', 'accounts', 'envinfo', 'info'].forEach(t => {
     document.getElementById('tab-' + t).style.display = (t === tabName) ? 'block' : 'none';
   });
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  if (tabName === 'info' && titleText) {
+    document.getElementById('infoTitle').textContent = titleText;
+  }
+  document.querySelectorAll('.side-item').forEach(b => b.classList.remove('active'));
   if (btnEl) btnEl.classList.add('active');
 }
 
@@ -788,7 +918,7 @@ async function startJob() {
     threads: document.getElementById('threads').value,
     start_delay_min: document.getElementById('start_delay_min').value,
     start_delay_max: document.getElementById('start_delay_max').value,
-    sessions: document.getElementById('sessions').value,
+    sessions: document.getElementById('sessions') ? document.getElementById('sessions').value : '',
   };
   await fetch('/api/start', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
   pollStatus();
