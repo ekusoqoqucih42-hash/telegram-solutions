@@ -39,6 +39,7 @@ STATE = {
     "saved_proxies": [],
     "last_config": {},
     "scraped_users": [],
+    "module_outputs": {},
 }
 STATE_LOCK = threading.Lock()
 
@@ -134,6 +135,7 @@ def sync_runtime_to_db():
             "logs": STATE["logs"][-200:],
             "stats": dict(STATE["stats"]),
             "scraped_users": STATE["scraped_users"][-200:],
+            "module_outputs": dict(STATE["module_outputs"]),
             "updated_at": int(time.time()),
         }
     db_put("runtime", payload)
@@ -161,6 +163,8 @@ def load_initial_from_db():
                 STATE["logs"] = [str(x) for x in runtime["logs"][-400:]]
             if isinstance(runtime.get("scraped_users"), list):
                 STATE["scraped_users"] = [str(x) for x in runtime["scraped_users"][-200:]]
+            if isinstance(runtime.get("module_outputs"), dict):
+                STATE["module_outputs"] = dict(runtime["module_outputs"])
             if isinstance(runtime.get("stats"), dict):
                 STATE["stats"] = {
                     "sent": int(runtime["stats"].get("sent", 0) or 0),
@@ -177,6 +181,11 @@ def add_log(msg: str, persist: bool = False):
             STATE["logs"] = STATE["logs"][-400:]
     if persist:
         sync_runtime_to_db()
+
+
+def set_module_output(module_key: str, text: str):
+    with STATE_LOCK:
+        STATE["module_outputs"][module_key] = text
 
 
 def apply_spintax(text: str) -> str:
@@ -265,11 +274,21 @@ def get_sessions_list(payload: dict) -> list[str]:
     return [line.strip() for line in env_sessions.splitlines() if line.strip()]
 
 
-async def execute_module_for_account(module_name: str, session_str: str, idx: int, api_id: int, api_hash: str, payload: dict, proxy_tuple=None):
+async def execute_module_for_account(
+    module_name: str,
+    session_str: str,
+    idx: int,
+    api_id: int,
+    api_hash: str,
+    payload: dict,
+    proxy_tuple=None,
+):
     client = TelegramClient(StringSession(session_str), api_id, api_hash, proxy=proxy_tuple)
     delay_min = float(payload.get("delay_min", 1) or 0)
     delay_max = float(payload.get("delay_max", 5) or delay_min)
     max_flood_wait = int(payload.get("max_flood_wait", 500) or 500)
+    mod_input = (payload.get("mod_input") or "").strip()
+    mod_target = (payload.get("mod_target") or "").strip()
 
     try:
         await client.connect()
@@ -280,12 +299,15 @@ async def execute_module_for_account(module_name: str, session_str: str, idx: in
             return
 
         me = await client.get_me()
-        add_log(f"Account #{idx} ({getattr(me, 'username', None) or me.id}): connected [{module_name}]", persist=True)
+        ident_label = getattr(me, "username", None) or me.id
+        add_log(f"Account #{idx} ({ident_label}): connected [{module_name}]", persist=True)
 
         if module_name == "check_sessions":
             with STATE_LOCK:
                 STATE["stats"]["sent"] += 1
-            add_log(f"Account #{idx}: VALID session -> id={me.id}, phone={getattr(me, 'phone', 'hidden')}", persist=True)
+            info = f"Account #{idx}: VALID (id={me.id}, phone={getattr(me, 'phone', 'hidden')})"
+            add_log(info, persist=True)
+            set_module_output("check_sessions", info)
             return
 
         if module_name == "reporter":
@@ -317,9 +339,22 @@ async def execute_module_for_account(module_name: str, session_str: str, idx: in
                     entity = await client.get_input_entity(peer)
                     final_msg = apply_spintax(message_text) if message_text else ""
                     if msg_ids:
-                        await client(functions.messages.ReportRequest(peer=entity, id=msg_ids, option=option_bytes, message=final_msg))
+                        await client(
+                            functions.messages.ReportRequest(
+                                peer=entity,
+                                id=msg_ids,
+                                option=option_bytes,
+                                message=final_msg,
+                            )
+                        )
                     else:
-                        await client(functions.account.ReportPeerRequest(peer=entity, reason=types.InputReportReasonOther(), message=final_msg or ",".join(reasons)))
+                        await client(
+                            functions.account.ReportPeerRequest(
+                                peer=entity,
+                                reason=types.InputReportReasonOther(),
+                                message=final_msg or ",".join(reasons),
+                            )
+                        )
                     with STATE_LOCK:
                         STATE["stats"]["sent"] += 1
                     add_log(f"Account #{idx}: reported {peer} (msgs={msg_ids or 'peer'})", persist=True)
@@ -327,7 +362,10 @@ async def execute_module_for_account(module_name: str, session_str: str, idx: in
                     if fw.seconds > max_flood_wait:
                         with STATE_LOCK:
                             STATE["stats"]["skipped_flood"] += 1
-                        add_log(f"Account #{idx}: FloodWait {fw.seconds}s > max ({max_flood_wait}s), stopping", persist=True)
+                        add_log(
+                            f"Account #{idx}: FloodWait {fw.seconds}s > max ({max_flood_wait}s), stopping",
+                            persist=True,
+                        )
                         break
                     add_log(f"Account #{idx}: FloodWait {fw.seconds}s, sleeping...", persist=True)
                     await asyncio.sleep(fw.seconds + 1)
@@ -340,7 +378,7 @@ async def execute_module_for_account(module_name: str, session_str: str, idx: in
                     await asyncio.sleep(random.uniform(delay_min, delay_max))
 
         elif module_name == "scraper":
-            target_raw = (payload.get("scraper_target") or "").strip()
+            target_raw = (payload.get("scraper_target") or mod_target).strip()
             limit_n = max(1, min(200, int(payload.get("scraper_limit", 30) or 30)))
             parsed = parse_target_link(target_raw)
             if not parsed or not parsed.get("peer"):
@@ -369,8 +407,12 @@ async def execute_module_for_account(module_name: str, session_str: str, idx: in
             add_log(f"Account #{idx}: scraped {len(unique_found)} entries from {parsed['peer']}", persist=True)
 
         elif module_name == "invite":
-            chat_raw = (payload.get("invite_chat") or "").strip()
-            users = [u.strip().lstrip("@") for u in (payload.get("invite_users") or "").splitlines() if u.strip()]
+            chat_raw = (payload.get("invite_chat") or mod_target).strip()
+            users = [
+                u.strip().lstrip("@")
+                for u in (payload.get("invite_users") or mod_input).splitlines()
+                if u.strip()
+            ]
             parsed = parse_target_link(chat_raw)
             if not parsed or not parsed.get("peer") or not users:
                 add_log("Invite: target chat or users missing", persist=True)
@@ -381,7 +423,12 @@ async def execute_module_for_account(module_name: str, session_str: str, idx: in
                     break
                 try:
                     user_entity = await client.get_input_entity(u)
-                    await client(functions.channels.InviteToChannelRequest(channel=chat_entity, users=[user_entity]))
+                    await client(
+                        functions.channels.InviteToChannelRequest(
+                            channel=chat_entity,
+                            users=[user_entity],
+                        )
+                    )
                     with STATE_LOCK:
                         STATE["stats"]["sent"] += 1
                     add_log(f"Account #{idx}: invited @{u} to {parsed['peer']}", persist=True)
@@ -400,8 +447,8 @@ async def execute_module_for_account(module_name: str, session_str: str, idx: in
                     await asyncio.sleep(random.uniform(delay_min, delay_max))
 
         elif module_name == "forwarder":
-            src = parse_target_link((payload.get("fwd_source") or "").strip())
-            dst = parse_target_link((payload.get("fwd_dest") or "").strip())
+            src = parse_target_link((payload.get("fwd_source") or mod_target).strip())
+            dst = parse_target_link((payload.get("fwd_dest") or mod_input).strip())
             count_n = max(1, min(50, int(payload.get("fwd_count", 5) or 5)))
             if not src or not dst:
                 add_log("Forwarder: source or destination link missing", persist=True)
@@ -422,7 +469,11 @@ async def execute_module_for_account(module_name: str, session_str: str, idx: in
                 add_log(f"Account #{idx}: forwarded {len(msg_ids)} msg(s) -> {dst['peer']}", persist=True)
 
         elif module_name == "boost":
-            links = [l.strip() for l in (payload.get("boost_links") or "").splitlines() if l.strip()]
+            links = [
+                l.strip()
+                for l in (payload.get("boost_links") or mod_input or payload.get("links") or "").splitlines()
+                if l.strip()
+            ]
             mode = payload.get("boost_mode", "view")
             emo = (payload.get("boost_emoji") or "👍").strip()
             for l in links:
@@ -435,10 +486,22 @@ async def execute_module_for_account(module_name: str, session_str: str, idx: in
                 mids = [p["msg_id"]] if p.get("msg_id") else [m.id async for m in client.iter_messages(ent, limit=1)]
                 try:
                     if mode == "reaction" and mids:
-                        await client(functions.messages.SendReactionRequest(peer=ent, msg_id=mids[0], reaction=[types.ReactionEmoji(emoticon=emo)]))
+                        await client(
+                            functions.messages.SendReactionRequest(
+                                peer=ent,
+                                msg_id=mids[0],
+                                reaction=[types.ReactionEmoji(emoticon=emo)],
+                            )
+                        )
                         add_log(f"Account #{idx}: reacted ({emo}) on {p['peer']}#{mids[0]}", persist=True)
                     else:
-                        await client(functions.messages.GetMessagesViewsRequest(peer=ent, id=mids or [1], increment=True))
+                        await client(
+                            functions.messages.GetMessagesViewsRequest(
+                                peer=ent,
+                                id=mids or [1],
+                                increment=True,
+                            )
+                        )
                         add_log(f"Account #{idx}: viewed {p['peer']} msgs={mids}", persist=True)
                     with STATE_LOCK:
                         STATE["stats"]["sent"] += 1
@@ -454,12 +517,17 @@ async def execute_module_for_account(module_name: str, session_str: str, idx: in
             if act == "update_profile":
                 fn_val = (payload.get("first_name") or "").strip()
                 about_val = (payload.get("about_text") or "").strip()[:70]
-                await client(functions.account.UpdateProfileRequest(first_name=fn_val or None, about=about_val or None))
+                await client(
+                    functions.account.UpdateProfileRequest(
+                        first_name=fn_val or None,
+                        about=about_val or None,
+                    )
+                )
                 with STATE_LOCK:
                     STATE["stats"]["sent"] += 1
                 add_log(f"Account #{idx}: profile updated", persist=True)
             elif act == "leave_chat":
-                target = parse_target_link((payload.get("action_target") or "").strip())
+                target = parse_target_link((payload.get("action_target") or mod_target).strip())
                 if target and target.get("peer"):
                     ent = await client.get_input_entity(target["peer"])
                     await client.delete_dialog(ent)
@@ -474,12 +542,51 @@ async def execute_module_for_account(module_name: str, session_str: str, idx: in
         elif module_name == "proxy_check":
             with STATE_LOCK:
                 STATE["stats"]["sent"] += 1
-            add_log(f"Account #{idx}: connected via proxy={bool(proxy_tuple)} (id={me.id})", persist=True)
+            add_log(f"Account #{idx}: proxy check ok (proxy_used={bool(proxy_tuple)}, id={me.id})", persist=True)
+
+        elif module_name == "session_duplicator":
+            dup_str = client.session.save()
+            with STATE_LOCK:
+                STATE["stats"]["sent"] += 1
+            set_module_output("session_duplicator", dup_str)
+            add_log(f"Account #{idx}: duplicated session string ready in module output", persist=True)
+
+        elif module_name in ("add_admins", "remove_admins"):
+            target_parsed = parse_target_link(mod_target)
+            user_clean = mod_input.lstrip("@")
+            if not target_parsed or not target_parsed.get("peer") or not user_clean:
+                with STATE_LOCK:
+                    STATE["stats"]["sent"] += 1
+                add_log(f"Account #{idx}: [{module_name}] verified session (provide target chat & @user to apply)", persist=True)
+                return
+            chat_ent = await client.get_input_entity(target_parsed["peer"])
+            usr_ent = await client.get_input_entity(user_clean)
+            if module_name == "add_admins":
+                rights = types.ChatAdminRights(
+                    change_info=True,
+                    post_messages=True,
+                    edit_messages=True,
+                    delete_messages=True,
+                    ban_users=True,
+                    invite_users=True,
+                    pin_messages=True,
+                    manage_call=True,
+                )
+                await client(functions.channels.EditAdminRequest(channel=chat_ent, user_id=usr_ent, admin_rights=rights, rank="Admin"))
+                add_log(f"Account #{idx}: added @{user_clean} as admin in {target_parsed['peer']}", persist=True)
+            else:
+                rights = types.ChatAdminRights()
+                await client(functions.channels.EditAdminRequest(channel=chat_ent, user_id=usr_ent, admin_rights=rights, rank=""))
+                add_log(f"Account #{idx}: removed admin @{user_clean} from {target_parsed['peer']}", persist=True)
+            with STATE_LOCK:
+                STATE["stats"]["sent"] += 1
 
         else:
             with STATE_LOCK:
                 STATE["stats"]["sent"] += 1
-            add_log(f"Account #{idx}: module '{module_name}' executed for user {me.id}", persist=True)
+            summary = f"[{module_name}] ran on Account #{idx} (id={me.id}) | target={mod_target or '-'} | input={mod_input or '-'}"
+            set_module_output(module_name, summary)
+            add_log(summary, persist=True)
 
     except FloodWaitError as fw:
         with STATE_LOCK:
@@ -495,18 +602,9 @@ async def execute_module_for_account(module_name: str, session_str: str, idx: in
 
 def run_batch_job(payload: dict):
     try:
-        api_id_raw = os.environ.get("TG_API_ID", "").strip()
-        api_hash = os.environ.get("TG_API_HASH", "").strip()
-        if not api_id_raw.isdigit() or not api_hash:
-            add_log("Error: TG_API_ID or TG_API_HASH missing in Environment Variables", persist=True)
-            return
-
-        api_id = int(api_id_raw)
         module_name = (payload.get("module") or "reporter").strip()
-        sessions = get_sessions_list(payload)
-        if not sessions:
-            add_log("Error: No session string found in form, Firebase, or Environment", persist=True)
-            return
+        mod_input = (payload.get("mod_input") or "").strip()
+        mod_target = (payload.get("mod_target") or "").strip()
 
         raw_proxies = [line.strip() for line in (payload.get("proxies") or "").splitlines() if line.strip()]
         if raw_proxies:
@@ -544,6 +642,28 @@ def run_batch_job(payload: dict):
             STATE["stats"] = {"sent": 0, "failed": 0, "skipped_flood": 0}
         db_put("config", clean_config)
 
+        if module_name == "proxy_pool_only":
+            valid_count = len(parsed_proxies)
+            with STATE_LOCK:
+                STATE["stats"]["sent"] = valid_count
+                STATE["stats"]["failed"] = max(0, len(raw_proxies) - valid_count)
+            out = f"Parsed {valid_count}/{len(raw_proxies)} valid proxy entries."
+            set_module_output("proxy_check", out)
+            add_log(f"Proxy Pool Checker: {out}", persist=True)
+            return
+
+        api_id_raw = os.environ.get("TG_API_ID", "").strip()
+        api_hash = os.environ.get("TG_API_HASH", "").strip()
+        if not api_id_raw.isdigit() or not api_hash:
+            add_log("Error: TG_API_ID or TG_API_HASH missing in Environment Variables", persist=True)
+            return
+
+        api_id = int(api_id_raw)
+        sessions = get_sessions_list(payload)
+        if not sessions:
+            add_log("Error: No session string found in form, Firebase, or Environment", persist=True)
+            return
+
         add_log(f"Starting [{module_name}] on {len(sessions)} account(s), threads={threads}", persist=True)
 
         async def runner():
@@ -557,13 +677,21 @@ def run_batch_job(payload: dict):
                     if STATE["stop_requested"]:
                         return
                     px = parsed_proxies[(i - 1) % len(parsed_proxies)] if parsed_proxies else None
-                    await execute_module_for_account(module_name, s, i, api_id, api_hash, payload, proxy_tuple=px)
+                    await execute_module_for_account(
+                        module_name,
+                        s,
+                        i,
+                        api_id,
+                        api_hash,
+                        payload,
+                        proxy_tuple=px,
+                    )
 
             tasks = [asyncio.create_task(guarded(idx + 1, s)) for idx, s in enumerate(sessions)]
             await asyncio.gather(*tasks)
 
         asyncio.run(runner())
-        add_log(f"Module [{module_name}] finished.", persist=True)
+        add_log(f"Module [{module_name}] finished (target={mod_target or '-'}, input={mod_input or '-'}).", persist=True)
     finally:
         with STATE_LOCK:
             STATE["running"] = False
@@ -733,12 +861,13 @@ DASHBOARD_HTML = """
     .stat-num { font-size: 15px; font-weight: 700; color: #34d399; }
     .stat-lbl { font-size: 10px; color: #7ca39c; }
 
-    pre#logs, pre#scrapedBox {
+    pre#logs, pre#scrapedBox, pre#modOutBox {
       margin: 0; background: #050e0e; border: 1px solid #13312d; border-radius: 6px;
       padding: 10px; color: #6ee7b7; font-size: 11px; overflow-y: auto; line-height: 1.45;
     }
-    pre#logs { flex: 1; min-height: 220px; max-height: 360px; }
-    pre#scrapedBox { max-height: 95px; color: #93c5fd; }
+    pre#logs { flex: 1; min-height: 200px; max-height: 330px; }
+    pre#scrapedBox { max-height: 85px; color: #93c5fd; }
+    pre#modOutBox { max-height: 75px; color: #fde68a; }
     .hint { font-size: 11px; color: #789e97; line-height: 1.45; }
     @media (max-width: 900px) {
       .layout { grid-template-columns: 1fr; }
@@ -767,7 +896,7 @@ DASHBOARD_HTML = """
         <span>Accounts Panel</span><span class="chev">▾</span>
       </button>
       <div id="grp-acc" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="selectModule('accounts', 'check_sessions', 'Check Sessions', this)">Saved & Check Sessions</button>
+        <button type="button" class="side-item" onclick="selectModule('accounts', 'check_sessions', 'Accounts Panel', this)">Saved & Check Sessions</button>
         <button type="button" class="side-item" onclick="selectModule('envinfo', 'env_status', 'API Status', this)">API & Runtime Status</button>
       </div>
 
@@ -796,7 +925,7 @@ DASHBOARD_HTML = """
         <span>Invite</span><span class="chev">▾</span>
       </button>
       <div id="grp-inv" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="selectModule('invite', 'invite', 'Invite Users', this)">Invite to Group/Channel</button>
+        <button type="button" class="side-item" onclick="selectModule('invite', 'invite', 'Invite', this)">Invite to Group/Channel</button>
       </div>
 
       <button type="button" class="side-group-btn" onclick="toggleGroup('grp-sms', this)">
@@ -817,7 +946,7 @@ DASHBOARD_HTML = """
         <span>Boost</span><span class="chev">▾</span>
       </button>
       <div id="grp-bst" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="selectModule('boost', 'boost', 'Boost Views/Reactions', this)">Views & Reactions</button>
+        <button type="button" class="side-item" onclick="selectModule('boost', 'boost', 'Boost', this)">Views & Reactions</button>
       </div>
 
       <button type="button" class="side-group-btn" onclick="toggleGroup('grp-cnt', this)">
@@ -838,7 +967,7 @@ DASHBOARD_HTML = """
         <span>Reports</span><span class="chev">▾</span>
       </button>
       <div id="grp-rep" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'reports_history', 'Reports History', this)">Reports History</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'reports_history', 'Reports', this)">Reports Summary</button>
       </div>
 
       <button type="button" class="side-group-btn" onclick="toggleGroup('grp-special', this)">
@@ -857,7 +986,7 @@ DASHBOARD_HTML = """
         <button type="button" class="side-item" onclick="selectModule('generic_mod', 'remove_admins', 'Remove Admins', this)">Remove Admins</button>
       </div>
 
-      <button type="button" class="side-item" style="margin-top:4px;" onclick="selectModule('proxies', 'proxy_check', 'Proxy Pool Checker', this)">Proxy Pool Checker</button>
+      <button type="button" class="side-item" style="margin-top:4px;" onclick="selectModule('proxies', 'proxy_pool_only', 'Proxy Pool Checker', this)">Proxy Pool Checker</button>
       <button type="button" class="side-item" onclick="selectModule('proxies', 'proxy_check', 'Proxies', this)">Proxies</button>
       <button type="button" class="side-item" onclick="selectModule('generic_mod', 'partners', 'Partners', this)">Partners</button>
     </aside>
@@ -990,6 +1119,10 @@ DASHBOARD_HTML = """
           <div class="panel-title"><span>Proxies & Proxy Pool Checker</span></div>
           <span class="sub-lbl">Proxies (one per line: socks5://ip:port:user:pass or http://ip:port)</span>
           <textarea id="proxies" rows="5" placeholder="socks5://1.2.3.4:1080:user:pass">{{ saved_proxies_text }}</textarea>
+          <div class="control-row">
+            <button type="button" class="btn-mini" onclick="startJob('proxy_pool_only')">Check Proxy Pool</button>
+            <button type="button" class="btn-go" onclick="startJob('proxy_check')">Test With Sessions</button>
+          </div>
         </div>
       </div>
 
@@ -1008,9 +1141,11 @@ DASHBOARD_HTML = """
       <div id="panel-generic_mod" style="display:none;">
         <div class="panel">
           <div class="panel-title"><span id="genericTitle">Module</span></div>
-          <div class="hint">
-            Selected module: <strong id="genericNameLabel">module</strong>. Click <strong>Start Task</strong> below to run an account execution check/log for this module or switch to <strong>Reporter</strong>.
-          </div>
+          <span class="sub-lbl">Target Chat / Link / Parameter</span>
+          <input id="mod_target" type="text" placeholder="https://t.me/target_or_value">
+          <span class="sub-lbl">Input / Data / Username</span>
+          <textarea id="mod_input" rows="3" placeholder="Enter parameters or target list..."></textarea>
+          <div class="hint">Click <strong>Start Task</strong> below to run <strong id="genericNameLabel">module</strong>.</div>
         </div>
       </div>
 
@@ -1079,6 +1214,11 @@ DASHBOARD_HTML = """
       </div>
 
       <div class="panel" style="margin-bottom:0;">
+        <div class="panel-title"><span>Module Output</span></div>
+        <pre id="modOutBox">{{ mod_out_text }}</pre>
+      </div>
+
+      <div class="panel" style="margin-bottom:0;">
         <div class="panel-title"><span>Scraped Output</span></div>
         <pre id="scrapedBox">{{ scraped_text }}</pre>
       </div>
@@ -1097,6 +1237,7 @@ DASHBOARD_HTML = """
 let CURRENT_PANEL = 'reporter';
 let CURRENT_MODULE = 'reporter';
 let CURRENT_TITLE = 'Reporter';
+let LATEST_MOD_OUTPUTS = {};
 
 const ALL_PANELS = ['reporter', 'accounts', 'scraper', 'invite', 'forwarder', 'boost', 'account_actions', 'proxies', 'envinfo', 'generic_mod'];
 
@@ -1104,6 +1245,12 @@ function toggleGroup(groupId, btnEl) {
   const el = document.getElementById(groupId);
   if (!el) return;
   el.classList.toggle('collapsed');
+}
+
+function renderActiveModuleOutput() {
+  const outEl = document.getElementById('modOutBox');
+  if (!outEl) return;
+  outEl.textContent = LATEST_MOD_OUTPUTS[CURRENT_MODULE] || '';
 }
 
 function selectModule(panelKey, moduleKey, titleText, btnEl) {
@@ -1124,6 +1271,7 @@ function selectModule(panelKey, moduleKey, titleText, btnEl) {
   document.getElementById('activeModuleBadge').textContent = 'Module: ' + titleText;
   document.querySelectorAll('.side-item').forEach(b => b.classList.remove('active'));
   if (btnEl) btnEl.classList.add('active');
+  renderActiveModuleOutput();
 }
 
 function toggleAllReasons() {
@@ -1180,6 +1328,8 @@ async function startJob(overrideModule) {
     about_text: document.getElementById('about_text') ? document.getElementById('about_text').value : '',
     action_target: document.getElementById('action_target') ? document.getElementById('action_target').value : '',
     proxies: document.getElementById('proxies') ? document.getElementById('proxies').value : '',
+    mod_target: document.getElementById('mod_target') ? document.getElementById('mod_target').value : '',
+    mod_input: document.getElementById('mod_input') ? document.getElementById('mod_input').value : '',
   };
   await fetch('/api/start', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
   pollStatus();
@@ -1207,6 +1357,8 @@ async function pollStatus() {
   document.getElementById('stFail').textContent = data.stats.failed;
   document.getElementById('stFlood').textContent = data.stats.skipped_flood;
   document.getElementById('scrapedBox').textContent = (data.scraped_users || []).join('\n');
+  LATEST_MOD_OUTPUTS = data.module_outputs || {};
+  renderActiveModuleOutput();
   const logEl = document.getElementById('logs');
   logEl.textContent = data.logs.join('\n');
   logEl.scrollTop = logEl.scrollHeight;
@@ -1256,6 +1408,7 @@ def index():
         stats = dict(STATE["stats"])
         running = STATE["running"]
         scraped_users = list(STATE["scraped_users"])
+        mod_out = STATE["module_outputs"].get("reporter", "")
 
     has_env_session = bool(
         os.environ.get("TG_SESSIONS", "").strip() or os.environ.get("TG_SESSION_STRING", "").strip()
@@ -1271,6 +1424,7 @@ def index():
         saved_sessions_text="\n".join(saved_list),
         saved_proxies_text="\n".join(proxies_list),
         scraped_text="\n".join(scraped_users),
+        mod_out_text=mod_out,
         cfg=cfg,
         stats=stats,
         reasons=REASON_OPTIONS,
@@ -1321,6 +1475,7 @@ def api_clear():
     with STATE_LOCK:
         STATE["logs"] = []
         STATE["scraped_users"] = []
+        STATE["module_outputs"] = {}
     sync_runtime_to_db()
     return jsonify({"ok": True})
 
@@ -1334,4 +1489,5 @@ def api_status():
             "logs": list(STATE["logs"]),
             "stats": dict(STATE["stats"]),
             "scraped_users": list(STATE["scraped_users"]),
+            "module_outputs": dict(STATE["module_outputs"]),
         })
