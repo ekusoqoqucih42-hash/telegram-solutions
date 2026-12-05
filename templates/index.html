@@ -39,7 +39,7 @@
     .top-bar {
       display: flex;
       justify-content: flex-end;
-      padding: 18px 28px 0;
+      padding: 18px 24px 12px;
     }
 
     .status-pill {
@@ -76,7 +76,7 @@
 
     .hero-header {
       text-align: center;
-      margin-top: 4px;
+      margin-top: 8px;
       margin-bottom: 28px;
     }
 
@@ -208,6 +208,21 @@
     .btn-cyan { background: #0ea5e9; color: #fff; }
     .btn-green { background: #059669; color: #fff; }
     .btn-red { background: #be123c; color: #fff; padding: 5px 10px; font-size: 11px; }
+
+    .lock-box {
+      background: #171b2e;
+      border: 1px dashed #37416b;
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .lock-box input {
+      max-width: 240px;
+    }
 
     .pill-stat {
       background: #1c2036;
@@ -454,68 +469,79 @@
   </div>
 
   <div class="container">
-    <header class="hero-header">
-      <div class="hero-title-row">
-        <span>🚀</span>
-        <h1 class="hero-title">TELEGRAM SOLUTIONS</h1>
-      </div>
-      <span class="version-badge">v3.0 - Firebase Admin Edition</span>
-    </header>
-
-    <section class="panel">
+    <!-- ADMIN PANEL: ঠিক Connected-এর নিচে -->
+    <section class="panel" id="adminPanelSection">
       <div class="panel-header">
         <div class="panel-title">
-          <span>🛠️</span>
-          <span>Admin Panel (API Credentials • Firebase DB • Session Upload • Template Editor)</span>
+          <span>🔒</span>
+          <span>Admin Panel (Password: 2026)</span>
         </div>
+        <button type="button" class="btn-action btn-red" id="lockAdminBtn" style="display:none;">Lock Admin</button>
       </div>
 
-      <div class="admin-grid">
-        <div class="field-card">
-          <label class="field-label" for="apiIdInput">🔑 Telegram API_ID</label>
-          <input type="text" id="apiIdInput" class="dark-input" placeholder="e.g. 24891234" />
-        </div>
-
-        <div class="field-card">
-          <label class="field-label" for="apiHashInput">🔐 Telegram API_HASH</label>
-          <input type="password" id="apiHashInput" class="dark-input" placeholder="e.g. 9f8e7d6c5b4a3210fedcba9876543210" />
-        </div>
-
-        <div class="field-card" style="grid-column: 1 / -1;">
-          <label class="field-label" for="firebaseUrlInput">🗄️ Firebase Realtime Database URL</label>
-          <input
-            type="text"
-            id="firebaseUrlInput"
-            class="dark-input"
-            value="https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app"
-          />
-        </div>
+      <div class="lock-box" id="adminLockBox">
+        <span style="font-size:13px; color:#cbd5e1;">Admin Panel খুলতে পাসওয়ার্ড দিন:</span>
+        <input type="password" id="adminPassInput" class="dark-input" placeholder="Admin Password" />
+        <button type="button" class="btn-action btn-green" id="unlockAdminBtn">🔓 Unlock Admin</button>
       </div>
 
-      <div class="btn-row" style="margin-bottom: 18px;">
-        <button type="button" class="btn-action btn-green" id="saveApiBtn">💾 Save API & DB Config</button>
-      </div>
+      <div id="adminBody" style="display:none;">
+        <div class="admin-grid">
+          <div class="field-card">
+            <label class="field-label" for="apiIdInput">🔑 Telegram API_ID</label>
+            <input type="text" id="apiIdInput" class="dark-input" placeholder="e.g. 24891234" />
+          </div>
 
-      <div class="admin-grid">
-        <div class="field-card">
-          <label class="field-label" for="sessionFileInput">📁 Upload .session File (Saves to Firebase DB)</label>
-          <input type="file" id="sessionFileInput" accept=".session" class="dark-input" />
-          <div class="btn-row">
-            <button type="button" class="btn-action btn-cyan" id="uploadSessionBtn">⬆️ Upload Session</button>
+          <div class="field-card">
+            <label class="field-label" for="apiHashInput">🔐 Telegram API_HASH</label>
+            <input type="password" id="apiHashInput" class="dark-input" placeholder="e.g. 9f8e7d6c5b4a3210fedcba9876543210" />
+          </div>
+
+          <div class="field-card" style="grid-column: 1 / -1;">
+            <label class="field-label" for="firebaseUrlInput">🗄️ Firebase Realtime Database URL</label>
+            <input
+              type="text"
+              id="firebaseUrlInput"
+              class="dark-input"
+              value="https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app"
+            />
           </div>
         </div>
 
-        <div class="field-card">
-          <label class="field-label" for="templateEditor">📄 Templates / index.html Editor</label>
-          <textarea id="templateEditor" class="dark-input template-editor" placeholder="Loading index.html..."></textarea>
-          <div class="btn-row">
-            <button type="button" class="btn-action btn-purple" id="loadTemplateBtn">🔄 Reload HTML</button>
-            <button type="button" class="btn-action btn-green" id="saveTemplateBtn">💾 Save index.html</button>
+        <div class="btn-row" style="margin-bottom: 18px;">
+          <button type="button" class="btn-action btn-green" id="saveApiBtn">💾 Save API & DB Config</button>
+        </div>
+
+        <div class="admin-grid">
+          <div class="field-card">
+            <label class="field-label" for="sessionFileInput">📁 Upload .session File (Saves to Firebase DB)</label>
+            <input type="file" id="sessionFileInput" accept=".session" class="dark-input" />
+            <div class="btn-row">
+              <button type="button" class="btn-action btn-cyan" id="uploadSessionBtn">⬆️ Upload Session</button>
+            </div>
+          </div>
+
+          <div class="field-card">
+            <label class="field-label" for="templateEditor">📄 Templates / index.html Editor</label>
+            <textarea id="templateEditor" class="dark-input template-editor" placeholder="Loading index.html..."></textarea>
+            <div class="btn-row">
+              <button type="button" class="btn-action btn-purple" id="loadTemplateBtn">🔄 Reload HTML</button>
+              <button type="button" class="btn-action btn-green" id="saveTemplateBtn">💾 Save index.html</button>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
+    <header class="hero-header">
+      <div class="hero-title-row">
+        <span>🚀</span>
+        <h1 class="hero-title">TELEGRAM SOLUTIONS</h1>
+      </div>
+      <span class="version-badge">v3.1 - Password Protected Admin</span>
+    </header>
+
+    <!-- Accounts Section -->
     <section class="panel">
       <div class="panel-header">
         <div class="panel-title">
@@ -533,6 +559,7 @@
       <div class="accounts-grid" id="accountsGrid"></div>
     </section>
 
+    <!-- Modules -->
     <div class="categories-grid">
       <div class="category-col">
         <div class="category-header">🛡️ Account Verification</div>
@@ -563,6 +590,7 @@
       </div>
     </div>
 
+    <!-- Execution -->
     <section class="panel">
       <div class="panel-header">
         <div class="panel-title">⚡ Module Execution</div>
@@ -632,11 +660,22 @@
     const connDot = document.getElementById('connDot');
     const connText = document.getElementById('connText');
 
+    const adminLockBox = document.getElementById('adminLockBox');
+    const adminBody = document.getElementById('adminBody');
+    const adminPassInput = document.getElementById('adminPassInput');
+    const unlockAdminBtn = document.getElementById('unlockAdminBtn');
+    const lockAdminBtn = document.getElementById('lockAdminBtn');
+
     let activeModuleCode = "M9";
     let pollInterval = null;
     let runtimeInterval = null;
     let renderedLogCount = 0;
     let elapsedSeconds = 0;
+    let adminPassword = sessionStorage.getItem('tg_admin_pass') || '';
+
+    function adminHeaders(extra = {}) {
+      return Object.assign({ 'X-Admin-Password': adminPassword }, extra);
+    }
 
     function appendLog(type, message, timeStr = new Date().toLocaleTimeString()) {
       const line = document.createElement('div');
@@ -651,8 +690,57 @@
       selectedCountEl.textContent = document.querySelectorAll('.acc-card.selected').length;
     }
 
+    async function tryUnlockAdmin(pass) {
+      const res = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Password': pass },
+        body: JSON.stringify({ admin_password: pass })
+      });
+      if (!res.ok) {
+        adminPassword = '';
+        sessionStorage.removeItem('tg_admin_pass');
+        adminLockBox.style.display = 'flex';
+        adminBody.style.display = 'none';
+        lockAdminBtn.style.display = 'none';
+        return false;
+      }
+      adminPassword = pass;
+      sessionStorage.setItem('tg_admin_pass', pass);
+      adminLockBox.style.display = 'none';
+      adminBody.style.display = 'block';
+      lockAdminBtn.style.display = 'inline-flex';
+      await loadAdminConfig();
+      await loadTemplateHtml();
+      return true;
+    }
+
+    unlockAdminBtn.addEventListener('click', async () => {
+      const pass = adminPassInput.value.trim();
+      if (!pass) {
+        appendLog('ERR', 'Admin Password দিন।');
+        return;
+      }
+      const ok = await tryUnlockAdmin(pass);
+      if (!ok) {
+        appendLog('ERR', 'ভুল Admin Password!');
+      } else {
+        adminPassInput.value = '';
+        appendLog('OK', '🔓 Admin Panel unlocked.');
+      }
+    });
+
+    lockAdminBtn.addEventListener('click', () => {
+      adminPassword = '';
+      sessionStorage.removeItem('tg_admin_pass');
+      adminLockBox.style.display = 'flex';
+      adminBody.style.display = 'none';
+      lockAdminBtn.style.display = 'none';
+      appendLog('INF', '🔒 Admin Panel locked.');
+    });
+
     async function loadAdminConfig() {
-      const res = await fetch('/api/admin/config');
+      if (!adminPassword) return;
+      const res = await fetch('/api/admin/config', { headers: adminHeaders() });
       if (!res.ok) return;
       const data = await res.json();
       document.getElementById('apiIdInput').value = data.api_id || '';
@@ -662,7 +750,8 @@
     }
 
     async function loadTemplateHtml() {
-      const res = await fetch('/api/admin/template');
+      if (!adminPassword) return;
+      const res = await fetch('/api/admin/template', { headers: adminHeaders() });
       if (!res.ok) return;
       const data = await res.json();
       document.getElementById('templateEditor').value = data.html || '';
@@ -674,7 +763,7 @@
       const firebase_url = document.getElementById('firebaseUrlInput').value.trim();
       const res = await fetch('/api/admin/config', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ api_id, api_hash, firebase_url })
       });
       const data = await res.json();
@@ -693,6 +782,7 @@
 
       const res = await fetch('/api/admin/upload-session', {
         method: 'POST',
+        headers: adminHeaders(),
         body: formData
       });
       const data = await res.json();
@@ -711,7 +801,7 @@
       const html = document.getElementById('templateEditor').value;
       const res = await fetch('/api/admin/template', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ html })
       });
       const data = await res.json();
@@ -721,12 +811,20 @@
 
     async function deleteSession(name, event) {
       event.stopPropagation();
+      if (!adminPassword) {
+        appendLog('ERR', 'আগে Admin Panel আনলক করুন।');
+        return;
+      }
       const res = await fetch(`/api/admin/delete-session/${encodeURIComponent(name)}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: adminHeaders()
       });
+      const data = await res.json();
       if (res.ok) {
         appendLog('INF', `${name}.session ডিলিট করা হয়েছে।`);
         await loadRealAccounts();
+      } else {
+        appendLog('ERR', data.error || 'Delete failed.');
       }
     }
 
@@ -869,8 +967,9 @@
     }
 
     appendLog('INF', '🚀 Telegram Solutions initialized');
-    loadAdminConfig();
-    loadTemplateHtml();
+    if (adminPassword) {
+      tryUnlockAdmin(adminPassword);
+    }
     loadRealAccounts();
   </script>
 </body>
