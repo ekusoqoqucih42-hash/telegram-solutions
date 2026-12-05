@@ -75,7 +75,7 @@ def is_admin_authorized() -> bool:
 
 def require_admin():
     if not is_admin_authorized():
-        return jsonify({"error": "ভুল Admin Password! সঠিক পাসওয়ার্ড (2026) দিন।"}), 401
+        return jsonify({"error": "Invalid Admin Password. Enter 2026."}), 401
     return None
 
 
@@ -292,10 +292,10 @@ def admin_config():
     firebase_url = str(data.get("firebase_url", "")).strip()
 
     if not api_id.isdigit() or not api_hash:
-        return jsonify({"error": "সঠিক সংখ্যাযুক্ত API_ID এবং API_HASH দিন।"}), 400
+        return jsonify({"error": "Please enter a valid numeric API_ID and API_HASH."}), 400
 
     save_config_to_db(api_id, api_hash, firebase_url)
-    add_log("OK", "API Config ও Firebase Database সেটিং সেভ হয়েছে।")
+    add_log("OK", "API Config and Firebase Database settings saved.")
     return jsonify({"status": "saved"})
 
 
@@ -311,10 +311,10 @@ def admin_template():
     data = request.get_json(silent=True) or {}
     html_content = data.get("html", "")
     if not html_content.strip():
-        return jsonify({"error": "HTML কনটেন্ট খালি রাখা যাবে না।"}), 400
+        return jsonify({"error": "HTML content cannot be empty."}), 400
 
     save_template_to_db(html_content)
-    add_log("OK", "index.html Firebase ও লোকাল DB-তে সেভ হয়েছে।")
+    add_log("OK", "index.html saved to Firebase and local DB.")
     return jsonify({"status": "updated"})
 
 
@@ -325,22 +325,22 @@ def upload_session():
         return err
 
     if "file" not in request.files:
-        return jsonify({"error": "কোনো ফাইল সিলেক্ট করা হয়নি।"}), 400
+        return jsonify({"error": "No file selected."}), 400
 
     up_file = request.files["file"]
     if not up_file.filename:
-        return jsonify({"error": "ফাইলের নাম পাওয়া যায়নি।"}), 400
+        return jsonify({"error": "Filename not found."}), 400
 
     clean_name = safe_name(up_file.filename)
     if not clean_name:
-        return jsonify({"error": "অকার্যকর ফাইলের নাম।"}), 400
+        return jsonify({"error": "Invalid filename."}), 400
 
     raw_bytes = up_file.read()
     if not raw_bytes:
-        return jsonify({"error": "খালি ফাইল আপলোড করা যাবে না।"}), 400
+        return jsonify({"error": "Empty file cannot be uploaded."}), 400
 
     save_session_to_db(clean_name, raw_bytes)
-    add_log("OK", f"সেশন Firebase DB-তে সেভ হয়েছে: {clean_name}.session")
+    add_log("OK", f"Session saved to Firebase DB: {clean_name}.session")
     return jsonify({"status": "uploaded", "session": clean_name})
 
 
@@ -352,7 +352,7 @@ def delete_session(name: str):
 
     clean_name = safe_name(name)
     delete_session_from_db(clean_name)
-    add_log("INF", f"Database থেকে সেশন ডিলিট হয়েছে: {clean_name}.session")
+    add_log("INF", f"Session deleted from Database: {clean_name}.session")
     return jsonify({"status": "deleted"})
 
 
@@ -364,7 +364,7 @@ def get_accounts():
 async def process_session(session_name: str, module_code: str, targets: list[str], api_id: int, api_hash: str) -> bool:
     session_bytes = get_session_bytes(session_name)
     if not session_bytes:
-        add_log("ERR", f"[{session_name}] Database-এ সেশন ডেটা পাওয়া যায়নি।")
+        add_log("ERR", f"[{session_name}] Session data not found in Database.")
         return False
 
     tmp_dir = tempfile.mkdtemp(prefix="tg_sess_")
@@ -435,7 +435,7 @@ def worker_loop(accounts: list[str], module_code: str, targets: list[str], delay
     try:
         for idx, acc in enumerate(accounts):
             if state["stop_requested"]:
-                add_log("INF", "🛑 Execution stopped by user.")
+                add_log("INF", "Execution stopped by user.")
                 break
 
             ok = loop.run_until_complete(process_session(acc, module_code, targets, api_id, api_hash))
@@ -450,7 +450,7 @@ def worker_loop(accounts: list[str], module_code: str, targets: list[str], delay
     finally:
         loop.close()
         state["running"] = False
-        add_log("OK", f"🏁 Finished — Success: {state['success']} | Failed: {state['failed']}")
+        add_log("OK", f"Finished — Success: {state['success']} | Failed: {state['failed']}")
 
 
 @app.route("/api/start", methods=["POST"])
@@ -463,7 +463,7 @@ def api_start():
     api_hash = str(cfg.get("api_hash", "")).strip()
 
     if not api_id_str.isdigit() or not api_hash:
-        return jsonify({"error": "আগে Admin Panel থেকে API_ID এবং API_HASH সেভ করুন।"}), 400
+        return jsonify({"error": "Please save API_ID and API_HASH in Admin Panel first."}), 400
 
     payload = request.get_json(silent=True) or {}
     accounts = payload.get("accounts") or []
@@ -487,7 +487,7 @@ def api_start():
         "logs": [],
     })
 
-    add_log("INF", f"▶️ Starting {module_code} on {len(accounts)} account(s)...")
+    add_log("INF", f"Starting {module_code} on {len(accounts)} account(s)...")
     threading.Thread(
         target=worker_loop,
         args=(accounts, module_code, targets, delay, int(api_id_str), api_hash),
