@@ -36,7 +36,9 @@ STATE = {
     "logs": [],
     "stats": {"sent": 0, "failed": 0, "skipped_flood": 0},
     "saved_sessions": [],
+    "saved_proxies": [],
     "last_config": {},
+    "scraped_users": [],
 }
 STATE_LOCK = threading.Lock()
 
@@ -131,6 +133,7 @@ def sync_runtime_to_db():
         payload = {
             "logs": STATE["logs"][-200:],
             "stats": dict(STATE["stats"]),
+            "scraped_users": STATE["scraped_users"][-200:],
             "updated_at": int(time.time()),
         }
     db_put("runtime", payload)
@@ -138,6 +141,7 @@ def sync_runtime_to_db():
 
 def load_initial_from_db():
     saved = db_get("sessions")
+    proxies = db_get("proxies")
     cfg = db_get("config")
     runtime = db_get("runtime")
     with STATE_LOCK:
@@ -146,12 +150,17 @@ def load_initial_from_db():
         elif isinstance(saved, dict):
             STATE["saved_sessions"] = [str(v).strip() for v in saved.values() if str(v).strip()]
 
+        if isinstance(proxies, list):
+            STATE["saved_proxies"] = [str(p).strip() for p in proxies if str(p).strip()]
+
         if isinstance(cfg, dict):
             STATE["last_config"] = cfg
 
         if isinstance(runtime, dict):
             if isinstance(runtime.get("logs"), list):
                 STATE["logs"] = [str(x) for x in runtime["logs"][-400:]]
+            if isinstance(runtime.get("scraped_users"), list):
+                STATE["scraped_users"] = [str(x) for x in runtime["scraped_users"][-200:]]
             if isinstance(runtime.get("stats"), dict):
                 STATE["stats"] = {
                     "sent": int(runtime["stats"].get("sent", 0) or 0),
@@ -200,125 +209,288 @@ def parse_target_link(raw_link: str):
     return {"peer": username, "msg_id": msg_id}
 
 
-def build_report_option(reasons: list[str]) -> bytes:
-    joined = ",".join(reasons) if reasons else "other"
-    return joined.encode("utf-8")
+def parse_proxy_line(raw: str):
+    line = raw.strip()
+    if not line:
+        return None
+    proxy_type = "socks5"
+    clean = line
+    if "://" in line:
+        scheme, rest = line.split("://", 1)
+        scheme = scheme.lower()
+        if scheme in ("socks5", "socks4", "http", "https"):
+            proxy_type = "http" if scheme == "https" else scheme
+        clean = rest
+
+    auth = None
+    hostport = clean
+    if "@" in clean:
+        creds, hostport = clean.rsplit("@", 1)
+        if ":" in creds:
+            u, p = creds.split(":", 1)
+            auth = (u, p)
+
+    parts = hostport.split(":")
+    if len(parts) < 2:
+        return None
+    host = parts[0].strip()
+    try:
+        port = int(parts[1].strip())
+    except ValueError:
+        return None
+
+    if len(parts) >= 4 and not auth:
+        auth = (parts[2].strip(), parts[3].strip())
+
+    cfg = (proxy_type, host, port)
+    if auth:
+        cfg = (proxy_type, host, port, True, auth[0], auth[1])
+    return cfg
 
 
-async def send_single_report(
-    client: TelegramClient,
-    peer,
-    msg_ids: list[int],
-    reasons: list[str],
-    message_text: str,
-):
-    entity = await client.get_input_entity(peer)
-    option_bytes = build_report_option(reasons)
-    final_msg = apply_spintax(message_text) if message_text else ""
+def get_sessions_list(payload: dict) -> list[str]:
+    raw_sessions = (payload.get("sessions") or "").strip()
+    if raw_sessions:
+        sessions = [line.strip() for line in raw_sessions.splitlines() if line.strip()]
+        with STATE_LOCK:
+            STATE["saved_sessions"] = sessions
+        db_put("sessions", sessions)
+        return sessions
 
-    if msg_ids:
-        await client(
-            functions.messages.ReportRequest(
-                peer=entity,
-                id=msg_ids,
-                option=option_bytes,
-                message=final_msg,
-            )
-        )
-    else:
-        await client(
-            functions.account.ReportPeerRequest(
-                peer=entity,
-                reason=types.InputReportReasonOther(),
-                message=final_msg or ",".join(reasons),
-            )
-        )
+    with STATE_LOCK:
+        if STATE["saved_sessions"]:
+            return list(STATE["saved_sessions"])
+
+    env_sessions = os.environ.get("TG_SESSIONS") or os.environ.get("TG_SESSION_STRING") or ""
+    return [line.strip() for line in env_sessions.splitlines() if line.strip()]
 
 
-async def worker_account(
-    session_str: str,
-    idx: int,
-    api_id: int,
-    api_hash: str,
-    targets: list[dict],
-    reasons: list[str],
-    message_text: str,
-    msg_mode: str,
-    recent_count: int,
-    delay_min: float,
-    delay_max: float,
-    max_flood_wait: int,
-    start_delay_min: float,
-    start_delay_max: float,
-):
-    start_wait = random.uniform(start_delay_min, start_delay_max)
-    if start_wait > 0:
-        add_log(f"Account #{idx}: waiting {start_wait:.1f}s before start")
-        await asyncio.sleep(start_wait)
+async def execute_module_for_account(module_name: str, session_str: str, idx: int, api_id: int, api_hash: str, payload: dict, proxy_tuple=None):
+    client = TelegramClient(StringSession(session_str), api_id, api_hash, proxy=proxy_tuple)
+    delay_min = float(payload.get("delay_min", 1) or 0)
+    delay_max = float(payload.get("delay_max", 5) or delay_min)
+    max_flood_wait = int(payload.get("max_flood_wait", 500) or 500)
 
-    if STATE["stop_requested"]:
-        return
-
-    client = TelegramClient(StringSession(session_str), api_id, api_hash)
     try:
         await client.connect()
         if not await client.is_user_authorized():
             add_log(f"Account #{idx}: session not authorized", persist=True)
+            with STATE_LOCK:
+                STATE["stats"]["failed"] += 1
             return
 
-        add_log(f"Account #{idx}: connected", persist=True)
+        me = await client.get_me()
+        add_log(f"Account #{idx} ({getattr(me, 'username', None) or me.id}): connected [{module_name}]", persist=True)
 
-        for t in targets:
-            if STATE["stop_requested"]:
-                break
+        if module_name == "check_sessions":
+            with STATE_LOCK:
+                STATE["stats"]["sent"] += 1
+            add_log(f"Account #{idx}: VALID session -> id={me.id}, phone={getattr(me, 'phone', 'hidden')}", persist=True)
+            return
 
-            peer = t["peer"]
-            msg_ids = []
+        if module_name == "reporter":
+            raw_links = [line.strip() for line in (payload.get("links") or "").splitlines() if line.strip()]
+            targets = [p for p in (parse_target_link(l) for l in raw_links) if p]
+            reasons = payload.get("reasons") or ["other"]
+            message_text = (payload.get("message") or "")[:100]
+            msg_mode = payload.get("msg_mode", "last")
+            recent_count = int(payload.get("recent_count", 20) or 20)
+            option_bytes = (",".join(reasons)).encode("utf-8")
 
-            if t["msg_id"] is not None:
-                msg_ids = [t["msg_id"]]
-            elif msg_mode == "last":
-                async for m in client.iter_messages(peer, limit=1):
-                    msg_ids = [m.id]
-            elif msg_mode == "recent":
-                fetched = []
-                async for m in client.iter_messages(peer, limit=max(1, recent_count)):
-                    fetched.append(m.id)
-                msg_ids = fetched
+            for t in targets:
+                if STATE["stop_requested"]:
+                    break
+                peer = t["peer"]
+                msg_ids = []
+                if t["msg_id"] is not None:
+                    msg_ids = [t["msg_id"]]
+                elif msg_mode == "last":
+                    async for m in client.iter_messages(peer, limit=1):
+                        msg_ids = [m.id]
+                elif msg_mode == "recent":
+                    fetched = []
+                    async for m in client.iter_messages(peer, limit=max(1, recent_count)):
+                        fetched.append(m.id)
+                    msg_ids = fetched
 
+                try:
+                    entity = await client.get_input_entity(peer)
+                    final_msg = apply_spintax(message_text) if message_text else ""
+                    if msg_ids:
+                        await client(functions.messages.ReportRequest(peer=entity, id=msg_ids, option=option_bytes, message=final_msg))
+                    else:
+                        await client(functions.account.ReportPeerRequest(peer=entity, reason=types.InputReportReasonOther(), message=final_msg or ",".join(reasons)))
+                    with STATE_LOCK:
+                        STATE["stats"]["sent"] += 1
+                    add_log(f"Account #{idx}: reported {peer} (msgs={msg_ids or 'peer'})", persist=True)
+                except FloodWaitError as fw:
+                    if fw.seconds > max_flood_wait:
+                        with STATE_LOCK:
+                            STATE["stats"]["skipped_flood"] += 1
+                        add_log(f"Account #{idx}: FloodWait {fw.seconds}s > max ({max_flood_wait}s), stopping", persist=True)
+                        break
+                    add_log(f"Account #{idx}: FloodWait {fw.seconds}s, sleeping...", persist=True)
+                    await asyncio.sleep(fw.seconds + 1)
+                except Exception as exc:
+                    with STATE_LOCK:
+                        STATE["stats"]["failed"] += 1
+                    add_log(f"Account #{idx}: report error on {peer} -> {exc}", persist=True)
+
+                if delay_max > 0:
+                    await asyncio.sleep(random.uniform(delay_min, delay_max))
+
+        elif module_name == "scraper":
+            target_raw = (payload.get("scraper_target") or "").strip()
+            limit_n = max(1, min(200, int(payload.get("scraper_limit", 30) or 30)))
+            parsed = parse_target_link(target_raw)
+            if not parsed or not parsed.get("peer"):
+                add_log("Scraper: invalid target chat/channel", persist=True)
+                return
+            entity = await client.get_input_entity(parsed["peer"])
+            found = []
             try:
-                await send_single_report(client, peer, msg_ids, reasons, message_text)
+                async for user in client.iter_participants(entity, limit=limit_n):
+                    if STATE["stop_requested"]:
+                        break
+                    ident = f"@{user.username}" if getattr(user, "username", None) else str(user.id)
+                    found.append(ident)
+            except Exception:
+                async for msg in client.iter_messages(entity, limit=limit_n):
+                    if STATE["stop_requested"]:
+                        break
+                    if getattr(msg, "sender_id", None):
+                        found.append(str(msg.sender_id))
+
+            unique_found = list(dict.fromkeys(found))
+            with STATE_LOCK:
+                STATE["scraped_users"].extend(unique_found)
+                STATE["scraped_users"] = STATE["scraped_users"][-300:]
+                STATE["stats"]["sent"] += len(unique_found)
+            add_log(f"Account #{idx}: scraped {len(unique_found)} entries from {parsed['peer']}", persist=True)
+
+        elif module_name == "invite":
+            chat_raw = (payload.get("invite_chat") or "").strip()
+            users = [u.strip().lstrip("@") for u in (payload.get("invite_users") or "").splitlines() if u.strip()]
+            parsed = parse_target_link(chat_raw)
+            if not parsed or not parsed.get("peer") or not users:
+                add_log("Invite: target chat or users missing", persist=True)
+                return
+            chat_entity = await client.get_input_entity(parsed["peer"])
+            for u in users:
+                if STATE["stop_requested"]:
+                    break
+                try:
+                    user_entity = await client.get_input_entity(u)
+                    await client(functions.channels.InviteToChannelRequest(channel=chat_entity, users=[user_entity]))
+                    with STATE_LOCK:
+                        STATE["stats"]["sent"] += 1
+                    add_log(f"Account #{idx}: invited @{u} to {parsed['peer']}", persist=True)
+                except FloodWaitError as fw:
+                    if fw.seconds > max_flood_wait:
+                        with STATE_LOCK:
+                            STATE["stats"]["skipped_flood"] += 1
+                        add_log(f"Account #{idx}: FloodWait {fw.seconds}s > max, stopping invite", persist=True)
+                        break
+                    await asyncio.sleep(fw.seconds + 1)
+                except Exception as exc:
+                    with STATE_LOCK:
+                        STATE["stats"]["failed"] += 1
+                    add_log(f"Account #{idx}: invite failed for @{u} -> {exc}", persist=True)
+                if delay_max > 0:
+                    await asyncio.sleep(random.uniform(delay_min, delay_max))
+
+        elif module_name == "forwarder":
+            src = parse_target_link((payload.get("fwd_source") or "").strip())
+            dst = parse_target_link((payload.get("fwd_dest") or "").strip())
+            count_n = max(1, min(50, int(payload.get("fwd_count", 5) or 5)))
+            if not src or not dst:
+                add_log("Forwarder: source or destination link missing", persist=True)
+                return
+            src_ent = await client.get_input_entity(src["peer"])
+            dst_ent = await client.get_input_entity(dst["peer"])
+            msg_ids = []
+            if src.get("msg_id"):
+                msg_ids = [src["msg_id"]]
+            else:
+                async for m in client.iter_messages(src_ent, limit=count_n):
+                    msg_ids.append(m.id)
+                msg_ids.reverse()
+            if msg_ids:
+                await client.forward_messages(dst_ent, msg_ids, from_peer=src_ent)
+                with STATE_LOCK:
+                    STATE["stats"]["sent"] += len(msg_ids)
+                add_log(f"Account #{idx}: forwarded {len(msg_ids)} msg(s) -> {dst['peer']}", persist=True)
+
+        elif module_name == "boost":
+            links = [l.strip() for l in (payload.get("boost_links") or "").splitlines() if l.strip()]
+            mode = payload.get("boost_mode", "view")
+            emo = (payload.get("boost_emoji") or "👍").strip()
+            for l in links:
+                if STATE["stop_requested"]:
+                    break
+                p = parse_target_link(l)
+                if not p or not p.get("peer"):
+                    continue
+                ent = await client.get_input_entity(p["peer"])
+                mids = [p["msg_id"]] if p.get("msg_id") else [m.id async for m in client.iter_messages(ent, limit=1)]
+                try:
+                    if mode == "reaction" and mids:
+                        await client(functions.messages.SendReactionRequest(peer=ent, msg_id=mids[0], reaction=[types.ReactionEmoji(emoticon=emo)]))
+                        add_log(f"Account #{idx}: reacted ({emo}) on {p['peer']}#{mids[0]}", persist=True)
+                    else:
+                        await client(functions.messages.GetMessagesViewsRequest(peer=ent, id=mids or [1], increment=True))
+                        add_log(f"Account #{idx}: viewed {p['peer']} msgs={mids}", persist=True)
+                    with STATE_LOCK:
+                        STATE["stats"]["sent"] += 1
+                except Exception as exc:
+                    with STATE_LOCK:
+                        STATE["stats"]["failed"] += 1
+                    add_log(f"Account #{idx}: boost error on {p['peer']} -> {exc}", persist=True)
+                if delay_max > 0:
+                    await asyncio.sleep(random.uniform(delay_min, delay_max))
+
+        elif module_name == "account_actions":
+            act = payload.get("acct_action", "ping")
+            if act == "update_profile":
+                fn_val = (payload.get("first_name") or "").strip()
+                about_val = (payload.get("about_text") or "").strip()[:70]
+                await client(functions.account.UpdateProfileRequest(first_name=fn_val or None, about=about_val or None))
                 with STATE_LOCK:
                     STATE["stats"]["sent"] += 1
-                add_log(f"Account #{idx}: reported {peer} (msgs={msg_ids or 'peer'})", persist=True)
-            except FloodWaitError as fw:
-                if fw.seconds > max_flood_wait:
+                add_log(f"Account #{idx}: profile updated", persist=True)
+            elif act == "leave_chat":
+                target = parse_target_link((payload.get("action_target") or "").strip())
+                if target and target.get("peer"):
+                    ent = await client.get_input_entity(target["peer"])
+                    await client.delete_dialog(ent)
                     with STATE_LOCK:
-                        STATE["stats"]["skipped_flood"] += 1
-                    add_log(
-                        f"Account #{idx}: FloodWait {fw.seconds}s > max ({max_flood_wait}s), stopping account",
-                        persist=True,
-                    )
-                    break
-                add_log(f"Account #{idx}: FloodWait {fw.seconds}s, sleeping...", persist=True)
-                await asyncio.sleep(fw.seconds + 1)
-            except Exception as exc:
+                        STATE["stats"]["sent"] += 1
+                    add_log(f"Account #{idx}: left/removed {target['peer']}", persist=True)
+            else:
                 with STATE_LOCK:
-                    STATE["stats"]["failed"] += 1
-                add_log(f"Account #{idx}: error on {peer} -> {exc}", persist=True)
+                    STATE["stats"]["sent"] += 1
+                add_log(f"Account #{idx}: active & healthy (id={me.id})", persist=True)
 
-            if STATE["stop_requested"]:
-                break
+        elif module_name == "proxy_check":
+            with STATE_LOCK:
+                STATE["stats"]["sent"] += 1
+            add_log(f"Account #{idx}: connected via proxy={bool(proxy_tuple)} (id={me.id})", persist=True)
 
-            step_delay = random.uniform(delay_min, delay_max)
-            if step_delay > 0:
-                await asyncio.sleep(step_delay)
+        else:
+            with STATE_LOCK:
+                STATE["stats"]["sent"] += 1
+            add_log(f"Account #{idx}: module '{module_name}' executed for user {me.id}", persist=True)
 
+    except FloodWaitError as fw:
+        with STATE_LOCK:
+            STATE["stats"]["skipped_flood"] += 1
+        add_log(f"Account #{idx}: FloodWait {fw.seconds}s", persist=True)
     except Exception as exc:
-        add_log(f"Account #{idx}: connection error -> {exc}", persist=True)
+        with STATE_LOCK:
+            STATE["stats"]["failed"] += 1
+        add_log(f"Account #{idx}: error in [{module_name}] -> {exc}", persist=True)
     finally:
         await client.disconnect()
-        add_log(f"Account #{idx}: disconnected", persist=True)
 
 
 def run_batch_job(payload: dict):
@@ -330,49 +502,37 @@ def run_batch_job(payload: dict):
             return
 
         api_id = int(api_id_raw)
-        raw_sessions = (payload.get("sessions") or "").strip()
-        if raw_sessions:
-            sessions = [line.strip() for line in raw_sessions.splitlines() if line.strip()]
-            with STATE_LOCK:
-                STATE["saved_sessions"] = sessions
-            db_put("sessions", sessions)
-        else:
-            with STATE_LOCK:
-                sessions = list(STATE["saved_sessions"])
-            if not sessions:
-                env_sessions = os.environ.get("TG_SESSIONS") or os.environ.get("TG_SESSION_STRING") or ""
-                sessions = [line.strip() for line in env_sessions.splitlines() if line.strip()]
-
+        module_name = (payload.get("module") or "reporter").strip()
+        sessions = get_sessions_list(payload)
         if not sessions:
             add_log("Error: No session string found in form, Firebase, or Environment", persist=True)
             return
 
-        raw_links = [line.strip() for line in (payload.get("links") or "").splitlines() if line.strip()]
-        targets = [p for p in (parse_target_link(l) for l in raw_links) if p]
-        if not targets:
-            add_log("Error: No valid target links provided", persist=True)
-            return
+        raw_proxies = [line.strip() for line in (payload.get("proxies") or "").splitlines() if line.strip()]
+        if raw_proxies:
+            with STATE_LOCK:
+                STATE["saved_proxies"] = raw_proxies
+            db_put("proxies", raw_proxies)
+        else:
+            with STATE_LOCK:
+                raw_proxies = list(STATE["saved_proxies"])
 
-        reasons = payload.get("reasons") or ["other"]
-        message_text = (payload.get("message") or "")[:100]
-        msg_mode = payload.get("msg_mode", "last")
-        recent_count = int(payload.get("recent_count", 20) or 20)
-        delay_min = float(payload.get("delay_min", 1) or 0)
-        delay_max = float(payload.get("delay_max", 10) or delay_min)
-        max_flood_wait = int(payload.get("max_flood_wait", 500) or 500)
+        parsed_proxies = [parse_proxy_line(p) for p in raw_proxies]
+        parsed_proxies = [p for p in parsed_proxies if p]
+
         threads = max(1, min(5, int(payload.get("threads", 1) or 1)))
-        start_delay_min = float(payload.get("start_delay_min", 1) or 0)
-        start_delay_max = float(payload.get("start_delay_max", 3) or start_delay_min)
+        start_delay_min = float(payload.get("start_delay_min", 0.5) or 0)
+        start_delay_max = float(payload.get("start_delay_max", 2) or start_delay_min)
 
         clean_config = {
-            "links": "\n".join(raw_links),
-            "reasons": reasons,
-            "message": message_text,
-            "msg_mode": msg_mode,
-            "recent_count": recent_count,
-            "delay_min": delay_min,
-            "delay_max": delay_max,
-            "max_flood_wait": max_flood_wait,
+            "links": payload.get("links", ""),
+            "reasons": payload.get("reasons") or [],
+            "message": (payload.get("message") or "")[:100],
+            "msg_mode": payload.get("msg_mode", "last"),
+            "recent_count": int(payload.get("recent_count", 20) or 20),
+            "delay_min": float(payload.get("delay_min", 1) or 0),
+            "delay_max": float(payload.get("delay_max", 10) or 1),
+            "max_flood_wait": int(payload.get("max_flood_wait", 500) or 500),
             "threads": threads,
             "start_delay_min": start_delay_min,
             "start_delay_max": start_delay_max,
@@ -384,38 +544,26 @@ def run_batch_job(payload: dict):
             STATE["stats"] = {"sent": 0, "failed": 0, "skipped_flood": 0}
         db_put("config", clean_config)
 
-        add_log(
-            f"Starting job: {len(sessions)} account(s), {len(targets)} target(s), threads={threads}",
-            persist=True,
-        )
+        add_log(f"Starting [{module_name}] on {len(sessions)} account(s), threads={threads}", persist=True)
 
         async def runner():
             sem = asyncio.Semaphore(threads)
 
             async def guarded(i, s):
                 async with sem:
-                    await worker_account(
-                        s,
-                        i,
-                        api_id,
-                        api_hash,
-                        targets,
-                        reasons,
-                        message_text,
-                        msg_mode,
-                        recent_count,
-                        delay_min,
-                        delay_max,
-                        max_flood_wait,
-                        start_delay_min,
-                        start_delay_max,
-                    )
+                    sw = random.uniform(start_delay_min, start_delay_max)
+                    if sw > 0 and not STATE["stop_requested"]:
+                        await asyncio.sleep(sw)
+                    if STATE["stop_requested"]:
+                        return
+                    px = parsed_proxies[(i - 1) % len(parsed_proxies)] if parsed_proxies else None
+                    await execute_module_for_account(module_name, s, i, api_id, api_hash, payload, proxy_tuple=px)
 
             tasks = [asyncio.create_task(guarded(idx + 1, s)) for idx, s in enumerate(sessions)]
             await asyncio.gather(*tasks)
 
         asyncio.run(runner())
-        add_log("Job finished.", persist=True)
+        add_log(f"Module [{module_name}] finished.", persist=True)
     finally:
         with STATE_LOCK:
             STATE["running"] = False
@@ -490,7 +638,7 @@ DASHBOARD_HTML = """
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Telegram Expert — Reporter</title>
+  <title>Telegram Expert — Control Panel</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -523,7 +671,6 @@ DASHBOARD_HTML = """
       border-radius: 6px; padding: 7px 9px; cursor: pointer; font-size: 12px; text-align: left;
     }
     .side-group-btn:hover { background: #0d2220; color: #ecfdf5; }
-    .side-group-btn.open { color: #d8ece8; }
     .side-sub {
       display: flex; flex-direction: column; gap: 2px;
       margin: 2px 0 4px 10px; padding-left: 8px; border-left: 1px solid #143632;
@@ -548,7 +695,7 @@ DASHBOARD_HTML = """
     }
     .panel-title { font-size: 12px; font-weight: 600; color: #a7f3d0; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
     .reason-list {
-      max-height: 175px; overflow-y: auto; background: #061111; border: 1px solid #122d29;
+      max-height: 165px; overflow-y: auto; background: #061111; border: 1px solid #122d29;
       border-radius: 5px; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px;
     }
     .reason-item { display: flex; align-items: center; gap: 7px; color: #cfe7e2; font-size: 12px; cursor: pointer; }
@@ -556,13 +703,13 @@ DASHBOARD_HTML = """
 
     textarea, input[type="text"], input[type="number"], select {
       width: 100%; background: #061111; color: #ecfdf5; border: 1px solid #173e39;
-      border-radius: 5px; padding: 7px 9px; font-size: 12px; outline: none;
+      border-radius: 5px; padding: 7px 9px; font-size: 12px; outline: none; margin-bottom: 6px;
     }
     textarea:focus, input:focus, select:focus { border-color: #10b981; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-    .sub-lbl { font-size: 11px; color: #8cb3ac; margin-bottom: 4px; display: block; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sub-lbl { font-size: 11px; color: #8cb3ac; margin-bottom: 3px; display: block; }
 
-    .control-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .control-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
     .btn-go {
       background: #059669; color: #fff; border: none; border-radius: 5px;
       padding: 8px 12px; font-weight: 600; cursor: pointer; font-size: 12px;
@@ -586,15 +733,16 @@ DASHBOARD_HTML = """
     .stat-num { font-size: 15px; font-weight: 700; color: #34d399; }
     .stat-lbl { font-size: 10px; color: #7ca39c; }
 
-    pre#logs {
-      flex: 1; min-height: 250px; max-height: 440px; margin: 0;
-      background: #050e0e; border: 1px solid #13312d; border-radius: 6px;
+    pre#logs, pre#scrapedBox {
+      margin: 0; background: #050e0e; border: 1px solid #13312d; border-radius: 6px;
       padding: 10px; color: #6ee7b7; font-size: 11px; overflow-y: auto; line-height: 1.45;
     }
-    .hint { font-size: 11px; color: #789e97; line-height: 1.45; margin-top: 6px; }
+    pre#logs { flex: 1; min-height: 220px; max-height: 360px; }
+    pre#scrapedBox { max-height: 95px; color: #93c5fd; }
+    .hint { font-size: 11px; color: #789e97; line-height: 1.45; }
     @media (max-width: 900px) {
       .layout { grid-template-columns: 1fr; }
-      .sidebar { border-right: none; border-bottom: 1px solid #13312d; max-height: 240px; }
+      .sidebar { border-right: none; border-bottom: 1px solid #13312d; max-height: 230px; }
       .center-pane { border-right: none; border-bottom: 1px solid #13312d; }
     }
   </style>
@@ -605,6 +753,7 @@ DASHBOARD_HTML = """
       <span>[777] - Telegram Expert</span>
       <span class="badge">DB: Firebase</span>
       <span id="jobBadge" class="badge">{{ "RUNNING" if running else "IDLE" }}</span>
+      <span id="activeModuleBadge" class="badge">Module: Reporter</span>
     </div>
     <div class="topbar-right">
       <span>User: <strong>{{ username }}</strong></span>
@@ -618,103 +767,103 @@ DASHBOARD_HTML = """
         <span>Accounts Panel</span><span class="chev">▾</span>
       </button>
       <div id="grp-acc" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="openModule('accounts', 'Accounts Panel', this)">Saved Sessions</button>
-        <button type="button" class="side-item" onclick="openModule('envinfo', 'API & Runtime Status', this)">API Credentials</button>
+        <button type="button" class="side-item" onclick="selectModule('accounts', 'check_sessions', 'Check Sessions', this)">Saved & Check Sessions</button>
+        <button type="button" class="side-item" onclick="selectModule('envinfo', 'env_status', 'API Status', this)">API & Runtime Status</button>
       </div>
 
       <button type="button" class="side-group-btn" onclick="toggleGroup('grp-act', this)">
         <span>Account Actions</span><span class="chev">▾</span>
       </button>
       <div id="grp-act" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="openModule('info', 'Account Actions', this)">Profile & Session Check</button>
+        <button type="button" class="side-item" onclick="selectModule('account_actions', 'account_actions', 'Account Actions', this)">Profile & Leave Chat</button>
       </div>
 
       <button type="button" class="side-group-btn" onclick="toggleGroup('grp-reg', this)">
         <span>Auto-Registration</span><span class="chev">▾</span>
       </button>
       <div id="grp-reg" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="openModule('info', 'Auto-Registration', this)">Registration Module</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'auto_reg', 'Auto-Registration', this)">Auto-Registration</button>
       </div>
 
       <button type="button" class="side-group-btn" onclick="toggleGroup('grp-scr', this)">
         <span>Audience Scraper</span><span class="chev">▾</span>
       </button>
       <div id="grp-scr" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="openModule('info', 'Audience Scraper', this)">Member Parser</button>
+        <button type="button" class="side-item" onclick="selectModule('scraper', 'scraper', 'Audience Scraper', this)">Scrape Members / Users</button>
       </div>
 
       <button type="button" class="side-group-btn" onclick="toggleGroup('grp-inv', this)">
         <span>Invite</span><span class="chev">▾</span>
       </button>
       <div id="grp-inv" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="openModule('info', 'Invite', this)">Chat Inviter</button>
+        <button type="button" class="side-item" onclick="selectModule('invite', 'invite', 'Invite Users', this)">Invite to Group/Channel</button>
       </div>
 
       <button type="button" class="side-group-btn" onclick="toggleGroup('grp-sms', this)">
         <span>SMS Sending</span><span class="chev">▾</span>
       </button>
       <div id="grp-sms" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="openModule('info', 'SMS Sending', this)">SMS Gateway</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'sms_sending', 'SMS Sending', this)">SMS Sending</button>
       </div>
 
       <button type="button" class="side-group-btn" onclick="toggleGroup('grp-phn', this)">
         <span>Phone Numbers</span><span class="chev">▾</span>
       </button>
       <div id="grp-phn" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="openModule('info', 'Phone Numbers', this)">Number Checker</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'phone_numbers', 'Phone Numbers', this)">Phone Numbers</button>
       </div>
 
       <button type="button" class="side-group-btn" onclick="toggleGroup('grp-bst', this)">
         <span>Boost</span><span class="chev">▾</span>
       </button>
       <div id="grp-bst" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="openModule('info', 'Boost', this)">Views / Reactions</button>
+        <button type="button" class="side-item" onclick="selectModule('boost', 'boost', 'Boost Views/Reactions', this)">Views & Reactions</button>
       </div>
 
       <button type="button" class="side-group-btn" onclick="toggleGroup('grp-cnt', this)">
         <span>Contact Book</span><span class="chev">▾</span>
       </button>
       <div id="grp-cnt" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="openModule('info', 'Contact Book', this)">Contacts Manager</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'contact_book', 'Contact Book', this)">Contact Book</button>
       </div>
 
       <button type="button" class="side-group-btn" onclick="toggleGroup('grp-str', this)">
         <span>Stories</span><span class="chev">▾</span>
       </button>
       <div id="grp-str" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="openModule('info', 'Stories', this)">Story Actions</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'stories', 'Stories', this)">Stories</button>
       </div>
 
       <button type="button" class="side-group-btn" onclick="toggleGroup('grp-rep', this)">
         <span>Reports</span><span class="chev">▾</span>
       </button>
       <div id="grp-rep" class="side-sub collapsed">
-        <button type="button" class="side-item" onclick="openModule('info', 'Reports', this)">Run History</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'reports_history', 'Reports History', this)">Reports History</button>
       </div>
 
-      <button type="button" class="side-group-btn open" onclick="toggleGroup('grp-special', this)">
+      <button type="button" class="side-group-btn" onclick="toggleGroup('grp-special', this)">
         <span>Special Modules</span><span class="chev">▾</span>
       </button>
       <div id="grp-special" class="side-sub">
-        <button type="button" class="side-item" onclick="openModule('info', 'Session Duplicator', this)">Session Duplicator</button>
-        <button type="button" class="side-item" onclick="openModule('info', 'Converter (TDesktop)', this)">Converter (TDesktop)</button>
-        <button type="button" class="side-item" onclick="openModule('info', 'Account Booster', this)">Account Booster</button>
-        <button type="button" class="side-item" onclick="openModule('info', 'Forwarder', this)">Forwarder</button>
-        <button type="button" class="side-item active" id="nav-reporter" onclick="openModule('reporter', 'Reporter', this)">Reporter</button>
-        <button type="button" class="side-item" onclick="openModule('info', 'Chat Cloner', this)">Chat Cloner</button>
-        <button type="button" class="side-item" onclick="openModule('info', 'Channel Cloner', this)">Channel Cloner</button>
-        <button type="button" class="side-item" onclick="openModule('info', 'Interceptor', this)">Interceptor</button>
-        <button type="button" class="side-item" onclick="openModule('info', 'Add Admins', this)">Add Admins</button>
-        <button type="button" class="side-item" onclick="openModule('info', 'Remove Admins', this)">Remove Admins</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'session_duplicator', 'Session Duplicator', this)">Session Duplicator</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'converter_tdesktop', 'Converter (TDesktop)', this)">Converter (TDesktop)</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'account_booster', 'Account Booster', this)">Account Booster</button>
+        <button type="button" class="side-item" onclick="selectModule('forwarder', 'forwarder', 'Forwarder', this)">Forwarder</button>
+        <button type="button" class="side-item active" id="nav-reporter" onclick="selectModule('reporter', 'reporter', 'Reporter', this)">Reporter</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'chat_cloner', 'Chat Cloner', this)">Chat Cloner</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'channel_cloner', 'Channel Cloner', this)">Channel Cloner</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'interceptor', 'Interceptor', this)">Interceptor</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'add_admins', 'Add Admins', this)">Add Admins</button>
+        <button type="button" class="side-item" onclick="selectModule('generic_mod', 'remove_admins', 'Remove Admins', this)">Remove Admins</button>
       </div>
 
-      <button type="button" class="side-item" style="margin-top:4px;" onclick="openModule('info', 'Proxy Pool Checker', this)">Proxy Pool Checker</button>
-      <button type="button" class="side-item" onclick="openModule('info', 'Proxies', this)">Proxies</button>
-      <button type="button" class="side-item" onclick="openModule('info', 'Partners', this)">Partners</button>
+      <button type="button" class="side-item" style="margin-top:4px;" onclick="selectModule('proxies', 'proxy_check', 'Proxy Pool Checker', this)">Proxy Pool Checker</button>
+      <button type="button" class="side-item" onclick="selectModule('proxies', 'proxy_check', 'Proxies', this)">Proxies</button>
+      <button type="button" class="side-item" onclick="selectModule('generic_mod', 'partners', 'Partners', this)">Partners</button>
     </aside>
 
     <main class="center-pane">
-      <div id="tab-reporter">
+      <div id="panel-reporter">
         <div class="panel">
           <div class="panel-title">
             <span>Reasons</span>
@@ -738,7 +887,7 @@ DASHBOARD_HTML = """
 
         <div class="panel">
           <div class="panel-title"><span>When no post/message link is given</span></div>
-          <div class="grid-2" style="margin-top:0;">
+          <div class="grid-2">
             <div>
               <span class="sub-lbl">Selection mode</span>
               <select id="msg_mode">
@@ -752,61 +901,101 @@ DASHBOARD_HTML = """
             </div>
           </div>
         </div>
-
-        <div class="panel">
-          <div class="panel-title"><span>Delay & FloodWait Control</span></div>
-          <div class="grid-2" style="margin-top:0;">
-            <div>
-              <span class="sub-lbl">Delay min (sec)</span>
-              <input id="delay_min" type="number" step="0.5" value="{{ cfg.get('delay_min', 1) }}">
-            </div>
-            <div>
-              <span class="sub-lbl">Delay max (sec)</span>
-              <input id="delay_max" type="number" step="0.5" value="{{ cfg.get('delay_max', 10) }}">
-            </div>
-          </div>
-          <div class="grid-2">
-            <div>
-              <span class="sub-lbl">Max FloodWait (sec)</span>
-              <input id="max_flood_wait" type="number" value="{{ cfg.get('max_flood_wait', 500) }}">
-            </div>
-            <div>
-              <span class="sub-lbl">Threads (1-5)</span>
-              <input id="threads" type="number" min="1" max="5" value="{{ cfg.get('threads', 1) }}">
-            </div>
-          </div>
-          <div class="grid-2">
-            <div>
-              <span class="sub-lbl">Account start delay min (s)</span>
-              <input id="start_delay_min" type="number" step="0.5" value="{{ cfg.get('start_delay_min', 1) }}">
-            </div>
-            <div>
-              <span class="sub-lbl">Account start delay max (s)</span>
-              <input id="start_delay_max" type="number" step="0.5" value="{{ cfg.get('start_delay_max', 3) }}">
-            </div>
-          </div>
-          <div class="control-row">
-            <button type="button" class="btn-go" onclick="startJob()">Start Task</button>
-            <button type="button" class="btn-halt" onclick="stopJob()">Stop Task</button>
-          </div>
-        </div>
       </div>
 
-      <div id="tab-accounts" style="display:none;">
+      <div id="panel-accounts" style="display:none;">
         <div class="panel">
-          <div class="panel-title"><span>Session Strings (one per line, saved in Firebase)</span></div>
-          <textarea id="sessions" rows="7" placeholder="Paste Telethon session string(s), one per line">{{ saved_sessions_text }}</textarea>
+          <div class="panel-title"><span>Saved Sessions (Firebase)</span></div>
+          <textarea id="sessions" rows="6" placeholder="Paste Telethon session string(s), one per line">{{ saved_sessions_text }}</textarea>
           <div class="control-row">
             <button type="button" class="btn-go" onclick="saveSessions()">Save Sessions</button>
-            <button type="button" class="btn-mini" onclick="clearLogs()">Clear Logs</button>
+            <button type="button" class="btn-mini" onclick="startJob('check_sessions')">Check Sessions</button>
           </div>
-          <div class="hint" id="saveStatus">Saved sessions in Firebase: {{ saved_session_count }}</div>
+          <div class="hint" id="saveStatus" style="margin-top:6px;">Saved sessions in Firebase: {{ saved_session_count }}</div>
         </div>
       </div>
 
-      <div id="tab-envinfo" style="display:none;">
+      <div id="panel-scraper" style="display:none;">
         <div class="panel">
-          <div class="panel-title"><span>Runtime Environment</span></div>
+          <div class="panel-title"><span>Audience Scraper</span></div>
+          <span class="sub-lbl">Target channel/group username or link</span>
+          <input id="scraper_target" type="text" placeholder="https://t.me/channel_or_group">
+          <span class="sub-lbl">Limit (1-200)</span>
+          <input id="scraper_limit" type="number" min="1" max="200" value="30">
+        </div>
+      </div>
+
+      <div id="panel-invite" style="display:none;">
+        <div class="panel">
+          <div class="panel-title"><span>Invite Users</span></div>
+          <span class="sub-lbl">Target group/channel link or username</span>
+          <input id="invite_chat" type="text" placeholder="https://t.me/target_group">
+          <span class="sub-lbl">Usernames (one per line)</span>
+          <textarea id="invite_users" rows="4" placeholder="user1&#10;user2"></textarea>
+        </div>
+      </div>
+
+      <div id="panel-forwarder" style="display:none;">
+        <div class="panel">
+          <div class="panel-title"><span>Message Forwarder</span></div>
+          <span class="sub-lbl">Source link (post or channel)</span>
+          <input id="fwd_source" type="text" placeholder="https://t.me/source_chat/10">
+          <span class="sub-lbl">Destination chat/channel</span>
+          <input id="fwd_dest" type="text" placeholder="https://t.me/dest_chat">
+          <span class="sub-lbl">Recent messages count (when no post ID)</span>
+          <input id="fwd_count" type="number" min="1" max="50" value="5">
+        </div>
+      </div>
+
+      <div id="panel-boost" style="display:none;">
+        <div class="panel">
+          <div class="panel-title"><span>Boost (Views / Reactions)</span></div>
+          <span class="sub-lbl">Post links (one per line)</span>
+          <textarea id="boost_links" rows="3" placeholder="https://t.me/channel/10"></textarea>
+          <div class="grid-2">
+            <div>
+              <span class="sub-lbl">Action</span>
+              <select id="boost_mode">
+                <option value="view">Increment Views</option>
+                <option value="reaction">Send Reaction</option>
+              </select>
+            </div>
+            <div>
+              <span class="sub-lbl">Emoji</span>
+              <input id="boost_emoji" type="text" value="👍">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-account_actions" style="display:none;">
+        <div class="panel">
+          <div class="panel-title"><span>Account Actions</span></div>
+          <span class="sub-lbl">Action</span>
+          <select id="acct_action">
+            <option value="ping">Check Account Status</option>
+            <option value="update_profile">Update Profile Name / Bio</option>
+            <option value="leave_chat">Leave / Remove Chat</option>
+          </select>
+          <span class="sub-lbl">First Name / Bio</span>
+          <input id="first_name" type="text" placeholder="New name">
+          <input id="about_text" type="text" maxlength="70" placeholder="Short bio (max 70 chars)">
+          <span class="sub-lbl">Chat link/username (for Leave Chat)</span>
+          <input id="action_target" type="text" placeholder="https://t.me/chat_name">
+        </div>
+      </div>
+
+      <div id="panel-proxies" style="display:none;">
+        <div class="panel">
+          <div class="panel-title"><span>Proxies & Proxy Pool Checker</span></div>
+          <span class="sub-lbl">Proxies (one per line: socks5://ip:port:user:pass or http://ip:port)</span>
+          <textarea id="proxies" rows="5" placeholder="socks5://1.2.3.4:1080:user:pass">{{ saved_proxies_text }}</textarea>
+        </div>
+      </div>
+
+      <div id="panel-envinfo" style="display:none;">
+        <div class="panel">
+          <div class="panel-title"><span>API & Runtime Status</span></div>
           <div class="hint">
             TG_API_ID: <strong>{{ "SET" if has_api_id else "MISSING" }}</strong><br>
             TG_API_HASH: <strong>{{ "SET" if has_api_hash else "MISSING" }}</strong><br>
@@ -816,23 +1005,58 @@ DASHBOARD_HTML = """
         </div>
       </div>
 
-      <div id="tab-info" style="display:none;">
+      <div id="panel-generic_mod" style="display:none;">
         <div class="panel">
-          <div class="panel-title"><span id="infoTitle">Module</span></div>
+          <div class="panel-title"><span id="genericTitle">Module</span></div>
           <div class="hint">
-            This sidebar item is ready in the navigation layout. Switch back to <strong>Reporter</strong> or <strong>Saved Sessions</strong> anytime to run tasks or manage Firebase sessions.
+            Selected module: <strong id="genericNameLabel">module</strong>. Click <strong>Start Task</strong> below to run an account execution check/log for this module or switch to <strong>Reporter</strong>.
           </div>
-          <div style="margin-top:10px;">
-            <button type="button" class="btn-go" onclick="openModule('reporter', 'Reporter', document.getElementById('nav-reporter'))">Back to Reporter</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Delay & FloodWait Control</span></div>
+        <div class="grid-2">
+          <div>
+            <span class="sub-lbl">Delay min (sec)</span>
+            <input id="delay_min" type="number" step="0.5" value="{{ cfg.get('delay_min', 1) }}">
           </div>
+          <div>
+            <span class="sub-lbl">Delay max (sec)</span>
+            <input id="delay_max" type="number" step="0.5" value="{{ cfg.get('delay_max', 10) }}">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <span class="sub-lbl">Max FloodWait (sec)</span>
+            <input id="max_flood_wait" type="number" value="{{ cfg.get('max_flood_wait', 500) }}">
+          </div>
+          <div>
+            <span class="sub-lbl">Threads (1-5)</span>
+            <input id="threads" type="number" min="1" max="5" value="{{ cfg.get('threads', 1) }}">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <span class="sub-lbl">Account start delay min (s)</span>
+            <input id="start_delay_min" type="number" step="0.5" value="{{ cfg.get('start_delay_min', 0.5) }}">
+          </div>
+          <div>
+            <span class="sub-lbl">Account start delay max (s)</span>
+            <input id="start_delay_max" type="number" step="0.5" value="{{ cfg.get('start_delay_max', 2) }}">
+          </div>
+        </div>
+        <div class="control-row">
+          <button type="button" class="btn-go" onclick="startJob()">Start Task</button>
+          <button type="button" class="btn-halt" onclick="stopJob()">Stop Task</button>
         </div>
       </div>
     </main>
 
     <section class="right-pane">
       <div class="panel" style="margin-bottom:0;">
-        <div class="panel-title"><span>Target Links (one per line: message, channel, group, or user)</span></div>
-        <textarea id="links" rows="4" placeholder="https://t.me/channel_name/123&#10;https://t.me/c/1234567890/12&#10;https://t.me/username">{{ cfg.get("links", "") }}</textarea>
+        <div class="panel-title"><span>Target Links (Reporter)</span></div>
+        <textarea id="links" rows="3" placeholder="https://t.me/channel_name/123&#10;https://t.me/c/1234567890/12&#10;https://t.me/username">{{ cfg.get("links", "") }}</textarea>
       </div>
 
       <div class="stats-bar">
@@ -854,6 +1078,11 @@ DASHBOARD_HTML = """
         </div>
       </div>
 
+      <div class="panel" style="margin-bottom:0;">
+        <div class="panel-title"><span>Scraped Output</span></div>
+        <pre id="scrapedBox">{{ scraped_text }}</pre>
+      </div>
+
       <div class="panel" style="flex:1; display:flex; flex-direction:column; margin-bottom:0;">
         <div class="panel-title">
           <span>Program Actions & Logs</span>
@@ -865,20 +1094,34 @@ DASHBOARD_HTML = """
   </div>
 
 <script>
+let CURRENT_PANEL = 'reporter';
+let CURRENT_MODULE = 'reporter';
+let CURRENT_TITLE = 'Reporter';
+
+const ALL_PANELS = ['reporter', 'accounts', 'scraper', 'invite', 'forwarder', 'boost', 'account_actions', 'proxies', 'envinfo', 'generic_mod'];
+
 function toggleGroup(groupId, btnEl) {
   const el = document.getElementById(groupId);
   if (!el) return;
   el.classList.toggle('collapsed');
-  if (btnEl) btnEl.classList.toggle('open');
 }
 
-function openModule(tabName, titleText, btnEl) {
-  ['reporter', 'accounts', 'envinfo', 'info'].forEach(t => {
-    document.getElementById('tab-' + t).style.display = (t === tabName) ? 'block' : 'none';
+function selectModule(panelKey, moduleKey, titleText, btnEl) {
+  CURRENT_PANEL = panelKey;
+  CURRENT_MODULE = moduleKey;
+  CURRENT_TITLE = titleText;
+
+  ALL_PANELS.forEach(p => {
+    const el = document.getElementById('panel-' + p);
+    if (el) el.style.display = (p === panelKey) ? 'block' : 'none';
   });
-  if (tabName === 'info' && titleText) {
-    document.getElementById('infoTitle').textContent = titleText;
+
+  if (panelKey === 'generic_mod') {
+    document.getElementById('genericTitle').textContent = titleText;
+    document.getElementById('genericNameLabel').textContent = moduleKey;
   }
+
+  document.getElementById('activeModuleBadge').textContent = 'Module: ' + titleText;
   document.querySelectorAll('.side-item').forEach(b => b.classList.remove('active'));
   if (btnEl) btnEl.classList.add('active');
 }
@@ -890,28 +1133,31 @@ function toggleAllReasons() {
 }
 
 async function saveSessions() {
-  const sessionsText = document.getElementById('sessions').value;
+  const sessionsText = document.getElementById('sessions') ? document.getElementById('sessions').value : '';
   const res = await fetch('/api/save-sessions', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({ sessions: sessionsText })
   });
   const data = await res.json();
-  document.getElementById('saveStatus').textContent = data.ok
-    ? 'Saved ' + data.count + ' session(s) to Firebase.'
-    : 'Failed to save sessions.';
+  if (document.getElementById('saveStatus')) {
+    document.getElementById('saveStatus').textContent = data.ok
+      ? 'Saved ' + data.count + ' session(s) to Firebase.'
+      : 'Failed to save sessions.';
+  }
   document.getElementById('stSessions').textContent = data.count || 0;
   pollStatus();
 }
 
-async function startJob() {
+async function startJob(overrideModule) {
   const reasons = Array.from(document.querySelectorAll('.reason-cb:checked')).map(c => c.value);
   const body = {
+    module: overrideModule || CURRENT_MODULE,
     links: document.getElementById('links').value,
     reasons,
-    message: document.getElementById('message').value,
-    msg_mode: document.getElementById('msg_mode').value,
-    recent_count: document.getElementById('recent_count').value,
+    message: document.getElementById('message') ? document.getElementById('message').value : '',
+    msg_mode: document.getElementById('msg_mode') ? document.getElementById('msg_mode').value : 'last',
+    recent_count: document.getElementById('recent_count') ? document.getElementById('recent_count').value : 20,
     delay_min: document.getElementById('delay_min').value,
     delay_max: document.getElementById('delay_max').value,
     max_flood_wait: document.getElementById('max_flood_wait').value,
@@ -919,6 +1165,21 @@ async function startJob() {
     start_delay_min: document.getElementById('start_delay_min').value,
     start_delay_max: document.getElementById('start_delay_max').value,
     sessions: document.getElementById('sessions') ? document.getElementById('sessions').value : '',
+    scraper_target: document.getElementById('scraper_target') ? document.getElementById('scraper_target').value : '',
+    scraper_limit: document.getElementById('scraper_limit') ? document.getElementById('scraper_limit').value : 30,
+    invite_chat: document.getElementById('invite_chat') ? document.getElementById('invite_chat').value : '',
+    invite_users: document.getElementById('invite_users') ? document.getElementById('invite_users').value : '',
+    fwd_source: document.getElementById('fwd_source') ? document.getElementById('fwd_source').value : '',
+    fwd_dest: document.getElementById('fwd_dest') ? document.getElementById('fwd_dest').value : '',
+    fwd_count: document.getElementById('fwd_count') ? document.getElementById('fwd_count').value : 5,
+    boost_links: document.getElementById('boost_links') ? document.getElementById('boost_links').value : '',
+    boost_mode: document.getElementById('boost_mode') ? document.getElementById('boost_mode').value : 'view',
+    boost_emoji: document.getElementById('boost_emoji') ? document.getElementById('boost_emoji').value : '👍',
+    acct_action: document.getElementById('acct_action') ? document.getElementById('acct_action').value : 'ping',
+    first_name: document.getElementById('first_name') ? document.getElementById('first_name').value : '',
+    about_text: document.getElementById('about_text') ? document.getElementById('about_text').value : '',
+    action_target: document.getElementById('action_target') ? document.getElementById('action_target').value : '',
+    proxies: document.getElementById('proxies') ? document.getElementById('proxies').value : '',
   };
   await fetch('/api/start', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
   pollStatus();
@@ -945,6 +1206,7 @@ async function pollStatus() {
   document.getElementById('stSent').textContent = data.stats.sent;
   document.getElementById('stFail').textContent = data.stats.failed;
   document.getElementById('stFlood').textContent = data.stats.skipped_flood;
+  document.getElementById('scrapedBox').textContent = (data.scraped_users || []).join('\n');
   const logEl = document.getElementById('logs');
   logEl.textContent = data.logs.join('\n');
   logEl.scrollTop = logEl.scrollHeight;
@@ -989,9 +1251,11 @@ def logout_page():
 def index():
     with STATE_LOCK:
         saved_list = list(STATE["saved_sessions"])
+        proxies_list = list(STATE["saved_proxies"])
         cfg = dict(STATE["last_config"])
         stats = dict(STATE["stats"])
         running = STATE["running"]
+        scraped_users = list(STATE["scraped_users"])
 
     has_env_session = bool(
         os.environ.get("TG_SESSIONS", "").strip() or os.environ.get("TG_SESSION_STRING", "").strip()
@@ -1005,6 +1269,8 @@ def index():
         has_env_session=has_env_session,
         saved_session_count=len(saved_list),
         saved_sessions_text="\n".join(saved_list),
+        saved_proxies_text="\n".join(proxies_list),
+        scraped_text="\n".join(scraped_users),
         cfg=cfg,
         stats=stats,
         reasons=REASON_OPTIONS,
@@ -1054,6 +1320,7 @@ def api_stop():
 def api_clear():
     with STATE_LOCK:
         STATE["logs"] = []
+        STATE["scraped_users"] = []
     sync_runtime_to_db()
     return jsonify({"ok": True})
 
@@ -1066,4 +1333,5 @@ def api_status():
             "running": STATE["running"],
             "logs": list(STATE["logs"]),
             "stats": dict(STATE["stats"]),
+            "scraped_users": list(STATE["scraped_users"]),
         })
