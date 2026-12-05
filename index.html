@@ -65,6 +65,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
     }
 
     .topbar-left {
@@ -74,6 +76,12 @@
       font-weight: 700;
       font-size: 16px;
       color: #a5b4fc;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
 
     .tg-circle {
@@ -86,6 +94,27 @@
       justify-content: center;
       color: #fff;
       font-size: 13px;
+    }
+
+    .btn-admin-mini {
+      background: rgba(99, 102, 241, 0.16);
+      border: 1px solid rgba(129, 140, 248, 0.42);
+      color: #c7d2fe;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-admin-mini:hover {
+      background: rgba(99, 102, 241, 0.3);
+      border-color: #818cf8;
+      color: #fff;
     }
 
     .status-pill {
@@ -107,6 +136,179 @@
       border-radius: 50%;
       background: #10b981;
       box-shadow: 0 0 8px #10b981;
+    }
+
+    /* Admin Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(5, 4, 12, 0.82);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 680px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 12px;
+    }
+
+    .modal-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-close-modal {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .admin-section {
+      background: var(--bg-card-inner);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .admin-sec-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #93c5fd;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .db-tag {
+      font-size: 10.5px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #34d399;
+      padding: 2px 8px;
+      border-radius: 999px;
+      word-break: break-all;
+    }
+
+    .add-acc-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .check-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .btn-add-acc {
+      background: linear-gradient(90deg, #0284c7, #2563eb);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .admin-acc-list {
+      max-height: 175px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-right: 4px;
+    }
+
+    .admin-acc-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+
+    .btn-remove-acc {
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-remove-acc:hover {
+      background: rgba(239, 68, 68, 0.32);
+    }
+
+    .btn-save-env {
+      background: linear-gradient(90deg, #059669, #10b981);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      align-self: flex-start;
     }
 
     .container {
@@ -360,6 +562,7 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      flex-wrap: wrap;
     }
 
     .badge-valid {
@@ -638,6 +841,7 @@
       .categories-grid { grid-template-columns: 1fr; }
       .exec-grid { grid-template-columns: 1fr; }
       .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .add-acc-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -649,11 +853,90 @@
       <span class="tg-circle">✈</span>
       <span>Telegram Solutions</span>
     </div>
-    <div class="status-pill">
-      <span class="status-dot"></span>
-      <span>Connected</span>
+    <div class="topbar-right">
+      <button class="btn-admin-mini" onclick="openAdminModal()">🛡️ Admin</button>
+      <div class="status-pill">
+        <span class="status-dot"></span>
+        <span>Connected</span>
+      </div>
     </div>
   </header>
+
+  <!-- Admin Modal (Accounts Add/Remove & Environment Variables) -->
+  <div class="modal-backdrop" id="adminModal" onclick="handleBackdropClick(event)">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">🛡️ Admin Control Panel</div>
+        <button class="btn-close-modal" onclick="closeAdminModal()">✕</button>
+      </div>
+
+      <!-- Account Number Add & Remove -->
+      <div class="admin-section">
+        <div class="admin-sec-title">
+          <span>📱 Account Numbers (Add / Remove)</span>
+          <span class="db-tag">Firebase RTDB Synced</span>
+        </div>
+
+        <div class="add-acc-row">
+          <input
+            type="text"
+            class="form-control"
+            id="newAccountInput"
+            placeholder="Enter account number (e.g. 8801712345678)"
+            onkeydown="if(event.key==='Enter') addAdminAccount()"
+          />
+          <label class="check-inline">
+            <input type="checkbox" id="newAccountProxy" checked /> Proxy
+          </label>
+          <label class="check-inline">
+            <input type="checkbox" id="newAccountValid" checked /> Valid
+          </label>
+          <button class="btn-add-acc" onclick="addAdminAccount()">+ Add</button>
+        </div>
+
+        <div class="admin-acc-list" id="adminAccountList"></div>
+      </div>
+
+      <!-- Environment Variables -->
+      <div class="admin-section">
+        <div class="admin-sec-title">
+          <span>🔐 Environment Variables</span>
+          <span class="db-tag">my-solutions-124d4</span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">TG_API_ID</label>
+          <input
+            type="text"
+            class="form-control"
+            id="envApiId"
+            placeholder="Enter TG_API_ID"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">TG_API_HASH</label>
+          <input
+            type="password"
+            class="form-control"
+            id="envApiHash"
+            placeholder="Enter TG_API_HASH"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">TG_SESSION_STRING</label>
+          <textarea
+            class="form-control"
+            id="envSessionString"
+            placeholder="Enter TG_SESSION_STRING"
+          ></textarea>
+        </div>
+
+        <button class="btn-save-env" onclick="saveEnvironmentVariables()">💾 Save Env & Sync Firebase</button>
+      </div>
+    </div>
+  </div>
 
   <main class="container">
 
@@ -705,10 +988,10 @@
     <section class="panel">
       <div class="panel-header">
         <div class="panel-title">
-          <span>👥</span> Accounts (<span id="totalAccountCount">66</span>)
+          <span>👥</span> Accounts (<span id="totalAccountCount">0</span>)
         </div>
         <div class="account-controls">
-          <div class="pill-counter">Selected: <span id="selectedCount">1</span></div>
+          <div class="pill-counter">Selected: <span id="selectedCount">0</span></div>
           <button class="btn-sm" onclick="toggleSelectAll()">☑ Select All</button>
           <button class="btn-sm cyan" onclick="refreshAccounts()">🔄 Refresh</button>
         </div>
@@ -945,7 +1228,7 @@
             <span class="form-hint">What to include in the report</span>
           </div>
 
-          <!-- Report Reason (All reasons from video) -->
+          <!-- Report Reason -->
           <div class="form-group">
             <label class="form-label">⚠️ Report Reason</label>
             <select class="form-control" id="reportReason">
@@ -1017,7 +1300,7 @@
           <!-- Max Concurrent Accounts -->
           <div class="form-group">
             <label class="form-label">👥 Max Concurrent Accounts</label>
-            <input type="number" class="form-control" id="maxConcurrent" value="1" min="1" max="66" />
+            <input type="number" class="form-control" id="maxConcurrent" value="1" min="1" max="100" />
             <span class="form-hint">Accounts to run simultaneously</span>
           </div>
         </div>
@@ -1069,11 +1352,232 @@
   </main>
 
   <script>
+    // Firebase Realtime Database Config
+    const FIREBASE_DB_URL = "https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app";
+    const STORAGE_ACCOUNTS_KEY = "tg_solutions_accounts_v1";
+    const STORAGE_ENV_KEY = "tg_solutions_env_v1";
+
+    const defaultPhones = [
+      "573003946582", "573003984802", "573003990972", "573005783676",
+      "573003957024", "573007368019", "573007367282", "573007279858",
+      "573018918876", "573003990968", "573003939847", "573012730029",
+      "573018898511", "573003990508", "573035404424", "573017333693"
+    ];
+
+    let accounts = [];
+    let envVars = {
+      TG_API_ID: "",
+      TG_API_HASH: "",
+      TG_SESSION_STRING: ""
+    };
+
+    function buildDefaultAccounts() {
+      const list = [];
+      for (let i = 0; i < 66; i++) {
+        const phone = i < defaultPhones.length
+          ? defaultPhones[i]
+          : "5730" + Math.floor(10000000 + Math.random() * 89999999);
+        list.push({
+          id: i,
+          phone: phone,
+          valid: true,
+          proxy: true,
+          selected: phone === "573007279858"
+        });
+      }
+      return list;
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_ACCOUNTS_KEY, JSON.stringify(accounts));
+        localStorage.setItem(STORAGE_ENV_KEY, JSON.stringify(envVars));
+      } catch (e) {}
+    }
+
+    async function syncToFirebase(path, payload) {
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}/${path}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        return res.ok;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    async function loadFromFirebase() {
+      try {
+        const [accRes, envRes] = await Promise.all([
+          fetch(`${FIREBASE_DB_URL}/accounts.json`),
+          fetch(`${FIREBASE_DB_URL}/env_vars.json`)
+        ]);
+
+        if (accRes.ok) {
+          const fbAccounts = await accRes.json();
+          if (Array.isArray(fbAccounts) && fbAccounts.length > 0) {
+            accounts = fbAccounts.map((a, idx) => ({
+              id: idx,
+              phone: String(a.phone),
+              valid: a.valid !== false,
+              proxy: a.proxy !== false,
+              selected: Boolean(a.selected)
+            }));
+            saveLocalState();
+            renderAccounts();
+            renderAdminAccountList();
+          }
+        }
+
+        if (envRes.ok) {
+          const fbEnv = await envRes.json();
+          if (fbEnv && typeof fbEnv === "object") {
+            envVars = {
+              TG_API_ID: fbEnv.TG_API_ID || "",
+              TG_API_HASH: fbEnv.TG_API_HASH || "",
+              TG_SESSION_STRING: fbEnv.TG_SESSION_STRING || ""
+            };
+            saveLocalState();
+            fillEnvInputs();
+          }
+        }
+      } catch (err) {}
+    }
+
+    function loadInitialState() {
+      try {
+        const savedAcc = localStorage.getItem(STORAGE_ACCOUNTS_KEY);
+        const savedEnv = localStorage.getItem(STORAGE_ENV_KEY);
+        if (savedAcc) {
+          const parsed = JSON.parse(savedAcc);
+          if (Array.isArray(parsed)) {
+            accounts = parsed.map((a, idx) => ({ ...a, id: idx }));
+          }
+        }
+        if (savedEnv) {
+          const parsedEnv = JSON.parse(savedEnv);
+          envVars = { ...envVars, ...parsedEnv };
+        }
+      } catch (e) {}
+
+      if (accounts.length === 0) {
+        accounts = buildDefaultAccounts();
+      }
+      fillEnvInputs();
+    }
+
+    function fillEnvInputs() {
+      document.getElementById("envApiId").value = envVars.TG_API_ID || "";
+      document.getElementById("envApiHash").value = envVars.TG_API_HASH || "";
+      document.getElementById("envSessionString").value = envVars.TG_SESSION_STRING || "";
+    }
+
+    // Admin Modal Controls
+    function openAdminModal() {
+      renderAdminAccountList();
+      fillEnvInputs();
+      document.getElementById("adminModal").classList.add("open");
+    }
+
+    function closeAdminModal() {
+      document.getElementById("adminModal").classList.remove("open");
+    }
+
+    function handleBackdropClick(e) {
+      if (e.target.id === "adminModal") {
+        closeAdminModal();
+      }
+    }
+
+    function renderAdminAccountList() {
+      const container = document.getElementById("adminAccountList");
+      if (!container) return;
+      container.innerHTML = "";
+
+      if (accounts.length === 0) {
+        container.innerHTML = `<div style="color:var(--text-muted);font-size:12px;padding:6px;">No accounts found. Add a number above.</div>`;
+        return;
+      }
+
+      accounts.forEach((acc, idx) => {
+        const row = document.createElement("div");
+        row.className = "admin-acc-item";
+        row.innerHTML = `
+          <div>
+            <strong>${acc.phone}</strong>
+            <span style="color:var(--text-muted);font-size:11px;margin-left:8px;">
+              ${acc.valid ? "Valid" : "Invalid"} • ${acc.proxy ? "Proxy" : "No Proxy"}
+            </span>
+          </div>
+          <button class="btn-remove-acc" onclick="removeAdminAccount(${idx})">Remove</button>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    async function addAdminAccount() {
+      const input = document.getElementById("newAccountInput");
+      const phone = input.value.trim();
+      if (!phone) {
+        alert("Please enter an account number!");
+        return;
+      }
+
+      const proxy = document.getElementById("newAccountProxy").checked;
+      const valid = document.getElementById("newAccountValid").checked;
+
+      accounts.unshift({
+        id: 0,
+        phone: phone,
+        valid: valid,
+        proxy: proxy,
+        selected: true
+      });
+      accounts = accounts.map((a, i) => ({ ...a, id: i }));
+
+      input.value = "";
+      saveLocalState();
+      renderAccounts();
+      renderAdminAccountList();
+      const synced = await syncToFirebase("accounts", accounts);
+      appendLog("OK", `Added account ${phone}${synced ? " (Firebase synced)" : ""}`, "log-ok");
+    }
+
+    async function removeAdminAccount(index) {
+      const removed = accounts[index];
+      if (!removed) return;
+      accounts.splice(index, 1);
+      accounts = accounts.map((a, i) => ({ ...a, id: i }));
+
+      saveLocalState();
+      renderAccounts();
+      renderAdminAccountList();
+      const synced = await syncToFirebase("accounts", accounts);
+      appendLog("WARN", `Removed account ${removed.phone}${synced ? " (Firebase synced)" : ""}`, "log-warn");
+    }
+
+    async function saveEnvironmentVariables() {
+      envVars = {
+        TG_API_ID: document.getElementById("envApiId").value.trim(),
+        TG_API_HASH: document.getElementById("envApiHash").value.trim(),
+        TG_SESSION_STRING: document.getElementById("envSessionString").value.trim()
+      };
+      saveLocalState();
+      const synced = await syncToFirebase("env_vars", envVars);
+      appendLog("OK", `Saved Environment Variables (TG_API_ID, TG_API_HASH, TG_SESSION_STRING)${synced ? " to Firebase" : ""}`, "log-ok");
+      alert(synced ? "Environment Variables saved & synced with Firebase!" : "Environment Variables saved locally!");
+    }
+
     // Populate Additional Reason 1 & 2 from main Report Reason options
     function populateAdditionalReasons() {
       const mainSelect = document.getElementById("reportReason");
       const r1 = document.getElementById("addReason1");
       const r2 = document.getElementById("addReason2");
+
+      r1.innerHTML = "";
+      r2.innerHTML = "";
 
       const noneOpt1 = document.createElement("option");
       noneOpt1.value = "None";
@@ -1100,28 +1604,6 @@
       });
     }
 
-    // 66 Accounts Data
-    const initialPhones = [
-      "573003946582", "573003984802", "573003990972", "573005783676",
-      "573003957024", "573007368019", "573007367282", "573007279858",
-      "573018918876", "573003990968", "573003939847", "573012730029",
-      "573018898511", "573003990508", "573035404424", "573017333693"
-    ];
-
-    const accounts = [];
-    for (let i = 0; i < 66; i++) {
-      const phone = i < initialPhones.length
-        ? initialPhones[i]
-        : "5730" + Math.floor(10000000 + Math.random() * 89999999);
-      accounts.push({
-        id: i,
-        phone: phone,
-        valid: true,
-        proxy: true,
-        selected: phone === "573007279858"
-      });
-    }
-
     function renderAccounts() {
       const grid = document.getElementById("accountsGrid");
       const filter = document.getElementById("accountFilter").value;
@@ -1145,8 +1627,8 @@
           <div class="account-info">
             <div class="account-phone">${acc.phone}</div>
             <div class="account-badges">
-              <span class="badge-valid">✔ Valid</span>
-              <span class="badge-proxy">🌐 Proxy</span>
+              ${acc.valid ? '<span class="badge-valid">✔ Valid</span>' : ''}
+              ${acc.proxy ? '<span class="badge-proxy">🌐 Proxy</span>' : ''}
             </div>
           </div>
         `;
@@ -1160,18 +1642,21 @@
       const acc = accounts.find(a => a.id === id);
       if (acc) {
         acc.selected = !acc.selected;
+        saveLocalState();
         renderAccounts();
       }
     }
 
     function toggleSelectAll() {
-      const allSelected = accounts.every(a => a.selected);
+      const allSelected = accounts.length > 0 && accounts.every(a => a.selected);
       accounts.forEach(a => a.selected = !allSelected);
+      saveLocalState();
       renderAccounts();
     }
 
-    function refreshAccounts() {
-      appendLog("INFO", "Refreshing account sessions and proxy statuses...");
+    async function refreshAccounts() {
+      appendLog("INFO", "Refreshing accounts & syncing with Firebase Realtime Database...");
+      await loadFromFirebase();
       renderAccounts();
     }
 
@@ -1220,11 +1705,11 @@
       const box = document.getElementById("terminalBox");
       box.innerHTML = "";
       appendLog("INFO", "Telegram Solutions initialized");
-      appendLog("INFO", "Connecting to backend...");
+      appendLog("INFO", `Firebase DB: ${FIREBASE_DB_URL}`);
       appendLog("OK", "New client connected", "log-ok");
       appendLog("OK", "Connected to backend", "log-ok");
       appendLog("INFO", "Loaded 21 modules");
-      appendLog("INFO", "Loaded 66 accounts");
+      appendLog("INFO", `Loaded ${accounts.length} accounts`);
       appendLog("INFO", "Selected M12: MASS REPORTER - ADVANCED");
     }
 
@@ -1378,9 +1863,11 @@
       appendLog("WARN", "Module execution stopped by user.", "log-warn");
     }
 
+    loadInitialState();
     populateAdditionalReasons();
     renderAccounts();
     initBootLogs();
+    loadFromFirebase();
   </script>
 </body>
 </html>
