@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import hmac
 import os
 import re
 import sqlite3
@@ -17,6 +18,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
 DB_PATH = os.path.join(BASE_DIR, "dashboard_data.db")
 os.makedirs(TEMPLATES_DIR, exist_ok=True)
+
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "2026")
 
 DEFAULT_FIREBASE_URL = (
     os.environ.get(
@@ -58,6 +61,22 @@ def init_sqlite():
 
 
 init_sqlite()
+
+
+def is_admin_authorized() -> bool:
+    provided = (
+        request.headers.get("X-Admin-Password")
+        or (request.get_json(silent=True) or {}).get("admin_password")
+        or request.form.get("admin_password")
+        or ""
+    ).strip()
+    return bool(provided) and hmac.compare_digest(str(provided), str(ADMIN_PASSWORD))
+
+
+def require_admin():
+    if not is_admin_authorized():
+        return jsonify({"error": "ভুল Admin Password! সঠিক পাসওয়ার্ড (2026) দিন।"}), 401
+    return None
 
 
 def add_log(level: str, msg: str):
@@ -250,8 +269,20 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/api/admin/auth", methods=["POST"])
+def admin_auth():
+    err = require_admin()
+    if err:
+        return err
+    return jsonify({"status": "authenticated"})
+
+
 @app.route("/api/admin/config", methods=["GET", "POST"])
 def admin_config():
+    err = require_admin()
+    if err:
+        return err
+
     if request.method == "GET":
         return jsonify(load_config_from_db())
 
@@ -270,6 +301,10 @@ def admin_config():
 
 @app.route("/api/admin/template", methods=["GET", "POST"])
 def admin_template():
+    err = require_admin()
+    if err:
+        return err
+
     if request.method == "GET":
         return jsonify({"html": load_template_from_db()})
 
@@ -285,6 +320,10 @@ def admin_template():
 
 @app.route("/api/admin/upload-session", methods=["POST"])
 def upload_session():
+    err = require_admin()
+    if err:
+        return err
+
     if "file" not in request.files:
         return jsonify({"error": "কোনো ফাইল সিলেক্ট করা হয়নি।"}), 400
 
@@ -307,6 +346,10 @@ def upload_session():
 
 @app.route("/api/admin/delete-session/<name>", methods=["DELETE"])
 def delete_session(name: str):
+    err = require_admin()
+    if err:
+        return err
+
     clean_name = safe_name(name)
     delete_session_from_db(clean_name)
     add_log("INF", f"Database থেকে সেশন ডিলিট হয়েছে: {clean_name}.session")
