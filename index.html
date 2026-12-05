@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TelegramSolutions - Dynamic</title>
+  <style>
+    :root {
+      --bg-body: #090813;
+      --bg-topbar: #0d0c1b;
+      --bg-card: #151428;
+      --bg-card-inner: #1b1a34;
+      --bg-card-hover: #21203f;
+      --bg-input: #1d1c37;
+      --border-subtle: rgba(138, 128, 255, 0.16);
+      --border-active: #38bdf8;
+      --accent-blue: #2563eb;
+      --accent-cyan: #0ea5e9;
+      --accent-purple: #6366f1;
+      --accent-green: #10b981;
+      --accent-red: #ef4444;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Oxygen, Ubuntu, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 0%, #1a163d 0%, var(--bg-body) 55%);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding-bottom: 50px;
+    }
+
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0e0d1c;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2f2d59;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #474485;
+    }
+
+    /* Top Sticky Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(13, 12, 27, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      color: #a5b4fc;
+    }
+
+    .tg-circle {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 13px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #34d399;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
+
+    .container {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    /* Hero Banner */
+    .hero-card {
+      background: linear-gradient(180deg, rgba(29, 27, 58, 0.9) 0%, rgba(19, 18, 40, 0.95) 100%);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 30px 20px;
+      text-align: center;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+    }
+
+    .hero-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #c7d2fe;
+      text-shadow: 0 0 25px rgba(99, 102, 241, 0.45);
+    }
+
+    .hero-icon {
+      font-size: 30px;
+      color: #38bdf8;
+    }
+
+    .hero-actions {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-contact {
+      background: linear-gradient(90deg, #0284c7, #2563eb);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 8px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 4px 15px rgba(37, 99, 235, 0.4);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-contact:hover {
+      transform: translateY(-1px);
+      opacity: 0.95;
+    }
+
+    .version-badge {
+      background: rgba(99, 102, 241, 0.16);
+      border: 1px solid rgba(129, 140, 248, 0.3);
+      color: #a5b4fc;
+      padding: 5px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* Section Card Wrapper */
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 20px 22px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    /* Global Settings Grid */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .form-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .form-control {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 10px 13px;
+      color: var(--text-main);
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+
+    .form-control:focus {
+      border-color: var(--border-active);
+    }
+
+    textarea.form-control {
+      resize: vertical;
+      min-height: 78px;
+      line-height: 1.45;
+    }
+
+    .form-hint {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    /* Accounts Header Controls */
+    .account-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill-counter {
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      color: #93c5fd;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .btn-sm {
+      background: #222142;
+      border: 1px solid var(--border-subtle);
+      color: #e2e8f0;
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.15s;
+    }
+
+    .btn-sm:hover {
+      background: #2e2c57;
+      border-color: #6366f1;
+    }
+
+    .btn-sm.cyan {
+      background: rgba(14, 165, 233, 0.18);
+      border-color: rgba(14, 165, 233, 0.45);
+      color: #7dd3fc;
+    }
+
+    /* Accounts Scrollable Grid */
+    .accounts-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      max-height: 295px;
+      overflow-y: auto;
+      padding-right: 6px;
+    }
+
+    .account-card {
+      background: var(--bg-card-inner);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .account-card:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .account-card.selected {
+      border-color: var(--border-active);
+      background: rgba(14, 165, 233, 0.12);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .account-checkbox {
+      width: 16px;
+      height: 16px;
+      margin-top: 2px;
+      accent-color: #0ea5e9;
+      cursor: pointer;
+    }
+
+    .account-info {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .account-phone {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: 0.3px;
+    }
+
+    .account-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge-valid {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #34d399;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .badge-proxy {
+      background: rgba(99, 102, 241, 0.16);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      color: #a5b4fc;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    /* Categories Grid */
+    .categories-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .category-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .category-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .module-item {
+      background: var(--bg-card-inner);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 13px 14px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .module-item:hover {
+      background: var(--bg-card-hover);
+      border-color: rgba(129, 140, 248, 0.35);
+    }
+
+    .module-item.active {
+      background: rgba(14, 165, 233, 0.13);
+      border-color: var(--border-active);
+      box-shadow: 0 0 18px rgba(14, 165, 233, 0.15);
+    }
+
+    .module-header {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 5px;
+    }
+
+    .mod-tag {
+      background: #2563eb;
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 5px;
+      letter-spacing: 0.4px;
+    }
+
+    .mod-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f1f5f9;
+      text-transform: uppercase;
+    }
+
+    .mod-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Module Execution Section */
+    .execution-panel {
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    .exec-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .exec-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .btn-start {
+      background: linear-gradient(90deg, #0284c7, #2563eb);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+      transition: 0.15s;
+    }
+
+    .btn-start:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+
+    .btn-start:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-stop {
+      background: #2d2638;
+      color: #cbd5e1;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: 0.15s;
+    }
+
+    .btn-stop.active {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border-color: #ef4444;
+    }
+
+    /* Stats Boxes */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: var(--bg-card-inner);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 18px 14px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 800;
+      color: #60a5fa;
+      margin-bottom: 4px;
+    }
+
+    .stat-value.green { color: #34d399; }
+    .stat-value.red { color: #f87171; }
+
+    .stat-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* Progress Bar */
+    .progress-wrapper {
+      background: var(--bg-card-inner);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      height: 24px;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .progress-fill {
+      background: linear-gradient(90deg, #0ea5e9, #3b82f6);
+      height: 100%;
+      width: 0%;
+      transition: width 0.35s ease;
+    }
+
+    .progress-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+    }
+
+    /* Active Worker Banner */
+    .worker-banner {
+      display: none;
+      background: linear-gradient(90deg, #0284c7, #2563eb);
+      color: #fff;
+      text-align: center;
+      padding: 9px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      letter-spacing: 0.4px;
+    }
+
+    /* Terminal Log Box */
+    .terminal-box {
+      background: #080711;
+      border: 1px solid rgba(99, 102, 241, 0.25);
+      border-radius: 10px;
+      padding: 14px 16px;
+      height: 250px;
+      overflow-y: auto;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 12.5px;
+      line-height: 1.65;
+    }
+
+    .log-line {
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .log-time { color: #64748b; }
+    .log-info { color: #38bdf8; }
+    .log-ok { color: #10b981; }
+    .log-warn { color: #f59e0b; }
+    .log-dim { color: #94a3b8; }
+
+    @media (max-width: 1150px) {
+      .accounts-grid { grid-template-columns: repeat(3, 1fr); }
+      .categories-grid { grid-template-columns: repeat(2, 1fr); }
+      .exec-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 768px) {
+      .settings-grid { grid-template-columns: 1fr; }
+      .accounts-grid { grid-template-columns: repeat(2, 1fr); }
+      .categories-grid { grid-template-columns: 1fr; }
+      .exec-grid { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navbar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="tg-circle">✈</span>
+      <span>Telegram Solutions</span>
+    </div>
+    <div class="status-pill">
+      <span class="status-dot"></span>
+      <span>Connected</span>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- Hero Title Banner -->
+    <section class="hero-card">
+      <div class="hero-title">
+        <span class="hero-icon">✈</span>
+        <span>TELEGRAM SOLUTIONS</span>
+      </div>
+      <div class="hero-actions">
+        <button class="btn-contact" onclick="alert('Contact us on Telegram for software purchase & support.')">
+          <span>✈</span> Contact Us
+        </button>
+        <div class="version-badge">v3.8 - Dynamic Edition</div>
+      </div>
+    </section>
+
+    <!-- Global Settings -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span>⚙️</span> Global Settings
+        </div>
+      </div>
+      <div class="settings-grid">
+        <div class="form-group">
+          <label class="form-label">⚡ Max Threads</label>
+          <input type="number" class="form-control" id="globalThreads" value="5" min="1" max="50" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">🔍 Account Filter</label>
+          <select class="form-control" id="accountFilter" onchange="renderAccounts()">
+            <option value="all">All Accounts</option>
+            <option value="valid">Valid Only</option>
+            <option value="proxy">With Proxy</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">🚀 Auto Start</label>
+          <select class="form-control" id="autoStart">
+            <option value="manual">Manual</option>
+            <option value="auto">Auto on Launch</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Accounts Panel -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span>👥</span> Accounts (<span id="totalAccountCount">66</span>)
+        </div>
+        <div class="account-controls">
+          <div class="pill-counter">Selected: <span id="selectedCount">1</span></div>
+          <button class="btn-sm" onclick="toggleSelectAll()">☑ Select All</button>
+          <button class="btn-sm cyan" onclick="refreshAccounts()">🔄 Refresh</button>
+        </div>
+      </div>
+      <div class="accounts-grid" id="accountsGrid"></div>
+    </section>
+
+    <!-- Modules Categories (Row 1) -->
+    <section class="categories-grid">
+      <!-- Mass Mailings -->
+      <div class="category-box">
+        <div class="category-title">✉️ Mass Mailings</div>
+        <div class="module-item" data-mod="mass_dm_user" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M1</span>
+            <span class="mod-name">MASS DM WITH USERNAME</span>
+          </div>
+          <div class="mod-desc">Sends bulk messages to usernames</div>
+        </div>
+        <div class="module-item" data-mod="mass_dm_phone" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M2</span>
+            <span class="mod-name">MASS DM WITH PHONE NUMBER</span>
+          </div>
+          <div class="mod-desc">Sends bulk messages to phone numbers</div>
+        </div>
+        <div class="module-item" data-mod="mass_dm_id" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M3</span>
+            <span class="mod-name">MASS DM WITH USER ID</span>
+          </div>
+          <div class="mod-desc">Sends bulk messages to user IDs</div>
+        </div>
+      </div>
+
+      <!-- Group Management -->
+      <div class="category-box">
+        <div class="category-title">👥 Group Management</div>
+        <div class="module-item" data-mod="join_groups" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M4</span>
+            <span class="mod-name">JOIN GROUPS/CHANNELS</span>
+          </div>
+          <div class="mod-desc">Joins groups or channels in bulk</div>
+        </div>
+        <div class="module-item" data-mod="leave_groups" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M5</span>
+            <span class="mod-name">LEAVE GROUPS/CHANNELS</span>
+          </div>
+          <div class="mod-desc">Leaves groups or channels in bulk</div>
+        </div>
+        <div class="module-item" data-mod="add_contacts_group" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M6</span>
+            <span class="mod-name">ADD CONTACTS TO GROUP</span>
+          </div>
+          <div class="mod-desc">Adds members to a group in bulk</div>
+        </div>
+        <div class="module-item" data-mod="member_add" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M19</span>
+            <span class="mod-name">MEMBER ADD</span>
+          </div>
+          <div class="mod-desc">Adds members to groups/channels from username list with multi-account support</div>
+        </div>
+      </div>
+
+      <!-- Account Management -->
+      <div class="category-box">
+        <div class="category-title">🛡️ Account Management</div>
+        <div class="module-item" data-mod="account_warmup" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M8</span>
+            <span class="mod-name">ACCOUNT WARMUP</span>
+          </div>
+          <div class="mod-desc">Warms up accounts with realistic activity</div>
+        </div>
+        <div class="module-item" data-mod="check_accounts" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M9</span>
+            <span class="mod-name">CHECK ACCOUNTS</span>
+          </div>
+          <div class="mod-desc">Checks account status and restrictions</div>
+        </div>
+        <div class="module-item active" data-mod="mass_reporter" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M12</span>
+            <span class="mod-name">MASS REPORTER - ADVANCED</span>
+          </div>
+          <div class="mod-desc">Advanced reporting system with all Telegram report reasons</div>
+        </div>
+        <div class="module-item" data-mod="spambot_check" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M13</span>
+            <span class="mod-name">SPAMBOT CHECK</span>
+          </div>
+          <div class="mod-desc">Checks accounts via @SpamBot</div>
+        </div>
+        <div class="module-item" data-mod="channel_owner" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M14</span>
+            <span class="mod-name">CHANNEL OWNER TRANSFER</span>
+          </div>
+          <div class="mod-desc">Transfers channel ownership to another account</div>
+        </div>
+        <div class="module-item" data-mod="tg_simulator" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M16</span>
+            <span class="mod-name">TELEGRAM SIMULATOR</span>
+          </div>
+          <div class="mod-desc">Simulates real user behavior</div>
+        </div>
+        <div class="module-item" data-mod="bot_block" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M17</span>
+            <span class="mod-name">BOT BLOCK WITHOUT BLOCK</span>
+          </div>
+          <div class="mod-desc">Handles bot restrictions</div>
+        </div>
+        <div class="module-item" data-mod="username_claimer" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M20</span>
+            <span class="mod-name">USERNAME CLAIMER</span>
+          </div>
+          <div class="mod-desc">Claims available Telegram usernames by creating channels. Sets channel title, photo, and sends contact message.</div>
+        </div>
+        <div class="module-item" data-mod="session_tdata" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M21</span>
+            <span class="mod-name">SESSION TO TDATA CONVERTER</span>
+          </div>
+          <div class="mod-desc">Converts Telethon/Pyrogram session files to TDATA format without connecting to accounts</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modules Categories (Row 2) -->
+    <section class="categories-grid">
+      <!-- Contact Management -->
+      <div class="category-box">
+        <div class="category-title">📇 Contact Management</div>
+        <div class="module-item" data-mod="add_contacts" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M7</span>
+            <span class="mod-name">ADD CONTACTS</span>
+          </div>
+          <div class="mod-desc">Adds contacts to address book in bulk</div>
+        </div>
+        <div class="module-item" data-mod="delete_contacts" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M10</span>
+            <span class="mod-name">DELETE CONTACTS</span>
+          </div>
+          <div class="mod-desc">Deletes contacts from address book in bulk</div>
+        </div>
+      </div>
+
+      <!-- Message Management -->
+      <div class="category-box">
+        <div class="category-title">💬 Message Management</div>
+        <div class="module-item" data-mod="delete_messages" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M11</span>
+            <span class="mod-name">DELETE MESSAGES</span>
+          </div>
+          <div class="mod-desc">Deletes messages from chats in bulk</div>
+        </div>
+      </div>
+
+      <!-- Data Scraping -->
+      <div class="category-box">
+        <div class="category-title">📊 Data Scraping</div>
+        <div class="module-item" data-mod="member_scraper" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M15</span>
+            <span class="mod-name">MEMBER SCRAPER</span>
+          </div>
+          <div class="mod-desc">Scrapes members from channels/groups to Excel</div>
+        </div>
+      </div>
+
+      <!-- DM Management -->
+      <div class="category-box">
+        <div class="category-title">📥 DM Management</div>
+        <div class="module-item" data-mod="dm_hub" onclick="selectModule(this)">
+          <div class="module-header">
+            <span class="mod-tag">M18</span>
+            <span class="mod-name">DM HUB - DM ACTIVITY MANAGER</span>
+          </div>
+          <div class="mod-desc">Manages incoming DMs from multiple accounts through a central control channel. Forward DMs to control group, reply through the group.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Module Execution Panel -->
+    <section class="panel execution-panel" id="executionPanel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span>⚡</span> Module Execution — <span id="activeModuleLabel" style="color:#38bdf8;">M12: MASS REPORTER - ADVANCED</span>
+        </div>
+      </div>
+
+      <div id="moduleConfigForm">
+        <div class="exec-grid">
+          <!-- Report Type -->
+          <div class="form-group">
+            <label class="form-label">🎯 Report Type <span style="color:#ef4444;">*</span></label>
+            <select class="form-control" id="reportType">
+              <option value="Channel / Group / Bot">Channel / Group / Bot</option>
+              <option value="Specific Message Link" selected>Specific Message Link</option>
+              <option value="Profile Photo">Profile Photo</option>
+              <option value="Bot Direct Complaint">Bot Direct Complaint</option>
+            </select>
+            <span class="form-hint">Select what you want to report</span>
+          </div>
+
+          <!-- Targets -->
+          <div class="form-group">
+            <label class="form-label">📌 Targets <span style="color:#ef4444;">*</span></label>
+            <textarea class="form-control" id="reportTargets" placeholder="@targetchannel&#10;@targetusername&#10;https://t.me/channel/123">https://t.me/testttttttttttttttttttt1/3</textarea>
+            <span class="form-hint">Enter targets (one per line)</span>
+          </div>
+
+          <!-- Report Scope -->
+          <div class="form-group">
+            <label class="form-label">📋 Report Scope</label>
+            <select class="form-control" id="reportScope">
+              <option value="Peer Only" selected>Peer Only</option>
+              <option value="Last Message">Last Message</option>
+              <option value="Last 10 Messages">Last 10 Messages</option>
+              <option value="All Messages (Max 100)">All Messages (Max 100)</option>
+            </select>
+            <span class="form-hint">What to include in the report</span>
+          </div>
+
+          <!-- Report Reason (All reasons from video) -->
+          <div class="form-group">
+            <label class="form-label">⚠️ Report Reason</label>
+            <select class="form-control" id="reportReason">
+              <option value="Spam - Promoting Content">Spam - Promoting Content</option>
+              <option value="Spam - Promoting Illegal">Spam - Promoting Illegal</option>
+              <option value="Spam - Insults/False Info">Spam - Insults/False Info</option>
+              <option value="Spam - Impersonation">Spam - Impersonation</option>
+              <option value="Spam - Financial Fraud">Spam - Financial Fraud</option>
+              <option value="Spam - Malware/Phishing">Spam - Malware/Phishing</option>
+              <option value="Spam - Fraudulent Seller">Spam - Fraudulent Seller</option>
+              <option value="Violence - Hate Speech">Violence - Hate Speech</option>
+              <option value="Violence - Calling for Violence">Violence - Calling for Violence</option>
+              <option value="Violence - Graphic Content">Violence - Graphic Content</option>
+              <option value="Violence - Extreme Violence">Violence - Extreme Violence</option>
+              <option value="Violence - Terrorism">Violence - Terrorism</option>
+              <option value="Violence - Organized Crime">Violence - Organized Crime</option>
+              <option value="Violence - Animal Abuse">Violence - Animal Abuse</option>
+              <option value="Child Abuse - Sexual (CSAM)">Child Abuse - Sexual (CSAM)</option>
+              <option value="Child Abuse - Physical">Child Abuse - Physical</option>
+              <option value="Illegal - Drugs">Illegal - Drugs</option>
+              <option value="Illegal - Firearms">Illegal - Firearms</option>
+              <option value="Illegal - Weapons">Illegal - Weapons</option>
+              <option value="Illegal - Hacking Tools">Illegal - Hacking Tools</option>
+              <option value="Illegal - False Documents">Illegal - False Documents</option>
+              <option value="Illegal - Counterfeit Money">Illegal - Counterfeit Money</option>
+              <option value="Illegal - Counterfeit Goods">Illegal - Counterfeit Goods</option>
+              <option value="Adult - Sexual Services">Adult - Sexual Services</option>
+              <option value="Adult - Non-consensual">Adult - Non-consensual</option>
+              <option value="Adult - Other Illegal">Adult - Other Illegal</option>
+              <option value="Personal Data - Stolen Credentials">Personal Data - Stolen Credentials</option>
+              <option value="Personal Data - Private Images">Personal Data - Private Images</option>
+              <option value="Personal Data - Phone/Address">Personal Data - Phone/Address</option>
+              <option value="Copyright Violation" selected>Copyright Violation</option>
+              <option value="Other - False Information">Other - False Information</option>
+              <option value="Other - I Don't Like It">Other - I Don't Like It</option>
+              <option value="Other - Should Be Removed">Other - Should Be Removed</option>
+            </select>
+            <span class="form-hint">Select the main reason for reporting</span>
+          </div>
+
+          <!-- Additional Reason 1 -->
+          <div class="form-group">
+            <label class="form-label">➕ Additional Reason 1 (Optional)</label>
+            <select class="form-control" id="addReason1"></select>
+            <span class="form-hint">Add another reason (optional)</span>
+          </div>
+
+          <!-- Additional Reason 2 -->
+          <div class="form-group">
+            <label class="form-label">➕ Additional Reason 2 (Optional)</label>
+            <select class="form-control" id="addReason2"></select>
+            <span class="form-hint">Add another reason (optional)</span>
+          </div>
+
+          <!-- Report Message -->
+          <div class="form-group">
+            <label class="form-label">📝 Report Message (Optional)</label>
+            <textarea class="form-control" id="reportMessage" placeholder="Add extra details to your report...&#10;Example: This channel is selling fake documents.">Just Test</textarea>
+            <span class="form-hint">Optional - adds context to reports</span>
+          </div>
+
+          <!-- Delay Between Targets -->
+          <div class="form-group">
+            <label class="form-label">⏱️ Delay Between Targets (sec)</label>
+            <input type="number" class="form-control" id="delaySec" value="1" min="0" max="300" />
+            <span class="form-hint">Wait time between targets</span>
+          </div>
+
+          <!-- Max Concurrent Accounts -->
+          <div class="form-group">
+            <label class="form-label">👥 Max Concurrent Accounts</label>
+            <input type="number" class="form-control" id="maxConcurrent" value="1" min="1" max="66" />
+            <span class="form-hint">Accounts to run simultaneously</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Execution Buttons -->
+      <div class="exec-actions">
+        <button class="btn-start" id="btnStart" onclick="startModule()">
+          <span>▶</span> Start Module
+        </button>
+        <button class="btn-stop" id="btnStop" onclick="stopModule()" disabled>
+          <span>⏹</span> Stop Module
+        </button>
+      </div>
+
+      <!-- Live Counters -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value" id="statProcessed">0</div>
+          <div class="stat-label">Processed</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value green" id="statSuccess">0</div>
+          <div class="stat-label">Success</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value red" id="statFailed">0</div>
+          <div class="stat-label">Failed</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statRuntime">00:00</div>
+          <div class="stat-label">Runtime</div>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="progress-wrapper">
+        <div class="progress-fill" id="progressFill"></div>
+        <div class="progress-text" id="progressText">0%</div>
+      </div>
+
+      <!-- Active Account Worker Banner -->
+      <div class="worker-banner" id="workerBanner">573007279858: 1</div>
+
+      <!-- Live Console Terminal -->
+      <div class="terminal-box" id="terminalBox"></div>
+    </section>
+
+  </main>
+
+  <script>
+    // Populate Additional Reason 1 & 2 from main Report Reason options
+    function populateAdditionalReasons() {
+      const mainSelect = document.getElementById("reportReason");
+      const r1 = document.getElementById("addReason1");
+      const r2 = document.getElementById("addReason2");
+
+      const noneOpt1 = document.createElement("option");
+      noneOpt1.value = "None";
+      noneOpt1.textContent = "None";
+      noneOpt1.selected = true;
+      r1.appendChild(noneOpt1);
+
+      const noneOpt2 = document.createElement("option");
+      noneOpt2.value = "None";
+      noneOpt2.textContent = "None";
+      noneOpt2.selected = true;
+      r2.appendChild(noneOpt2);
+
+      Array.from(mainSelect.options).forEach(opt => {
+        const o1 = document.createElement("option");
+        o1.value = opt.value;
+        o1.textContent = opt.textContent;
+        r1.appendChild(o1);
+
+        const o2 = document.createElement("option");
+        o2.value = opt.value;
+        o2.textContent = opt.textContent;
+        r2.appendChild(o2);
+      });
+    }
+
+    // 66 Accounts Data
+    const initialPhones = [
+      "573003946582", "573003984802", "573003990972", "573005783676",
+      "573003957024", "573007368019", "573007367282", "573007279858",
+      "573018918876", "573003990968", "573003939847", "573012730029",
+      "573018898511", "573003990508", "573035404424", "573017333693"
+    ];
+
+    const accounts = [];
+    for (let i = 0; i < 66; i++) {
+      const phone = i < initialPhones.length
+        ? initialPhones[i]
+        : "5730" + Math.floor(10000000 + Math.random() * 89999999);
+      accounts.push({
+        id: i,
+        phone: phone,
+        valid: true,
+        proxy: true,
+        selected: phone === "573007279858"
+      });
+    }
+
+    function renderAccounts() {
+      const grid = document.getElementById("accountsGrid");
+      const filter = document.getElementById("accountFilter").value;
+      grid.innerHTML = "";
+
+      const filtered = accounts.filter(acc => {
+        if (filter === "valid") return acc.valid;
+        if (filter === "proxy") return acc.proxy;
+        return true;
+      });
+
+      document.getElementById("totalAccountCount").textContent = filtered.length;
+
+      filtered.forEach(acc => {
+        const card = document.createElement("div");
+        card.className = "account-card" + (acc.selected ? " selected" : "");
+        card.onclick = () => toggleAccount(acc.id);
+
+        card.innerHTML = `
+          <input type="checkbox" class="account-checkbox" ${acc.selected ? "checked" : ""} onclick="event.stopPropagation(); toggleAccount(${acc.id})" />
+          <div class="account-info">
+            <div class="account-phone">${acc.phone}</div>
+            <div class="account-badges">
+              <span class="badge-valid">✔ Valid</span>
+              <span class="badge-proxy">🌐 Proxy</span>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      updateSelectedCounter();
+    }
+
+    function toggleAccount(id) {
+      const acc = accounts.find(a => a.id === id);
+      if (acc) {
+        acc.selected = !acc.selected;
+        renderAccounts();
+      }
+    }
+
+    function toggleSelectAll() {
+      const allSelected = accounts.every(a => a.selected);
+      accounts.forEach(a => a.selected = !allSelected);
+      renderAccounts();
+    }
+
+    function refreshAccounts() {
+      appendLog("INFO", "Refreshing account sessions and proxy statuses...");
+      renderAccounts();
+    }
+
+    function updateSelectedCounter() {
+      const count = accounts.filter(a => a.selected).length;
+      document.getElementById("selectedCount").textContent = count;
+    }
+
+    let currentModuleId = "mass_reporter";
+
+    function selectModule(el) {
+      document.querySelectorAll(".module-item").forEach(item => item.classList.remove("active"));
+      el.classList.add("active");
+
+      const tag = el.querySelector(".mod-tag").textContent;
+      const name = el.querySelector(".mod-name").textContent;
+      currentModuleId = el.getAttribute("data-mod");
+      document.getElementById("activeModuleLabel").textContent = `${tag}: ${name}`;
+
+      document.getElementById("executionPanel").scrollIntoView({ behavior: "smooth" });
+      appendLog("INFO", `Loaded ${tag} (${name}) Module`);
+    }
+
+    function getTimestamp() {
+      const now = new Date();
+      return now.toLocaleTimeString('en-US', { hour12: true });
+    }
+
+    function appendLog(type, text, colorClass = "") {
+      const box = document.getElementById("terminalBox");
+      const line = document.createElement("div");
+      line.className = "log-line";
+
+      if (type === "RAW") {
+        line.innerHTML = `<span class="${colorClass || 'log-dim'}">${text}</span>`;
+      } else {
+        const badgeColor = type === "OK" ? "log-ok" : type === "WARN" ? "log-warn" : "log-info";
+        line.innerHTML = `<span class="log-time">[${getTimestamp()}]</span> <span class="${badgeColor}">[${type}]</span> <span class="${colorClass || 'log-dim'}">${text}</span>`;
+      }
+
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function initBootLogs() {
+      const box = document.getElementById("terminalBox");
+      box.innerHTML = "";
+      appendLog("INFO", "Telegram Solutions initialized");
+      appendLog("INFO", "Connecting to backend...");
+      appendLog("OK", "New client connected", "log-ok");
+      appendLog("OK", "Connected to backend", "log-ok");
+      appendLog("INFO", "Loaded 21 modules");
+      appendLog("INFO", "Loaded 66 accounts");
+      appendLog("INFO", "Selected M12: MASS REPORTER - ADVANCED");
+    }
+
+    let isRunning = false;
+    let timerInterval = null;
+    let executionTimers = [];
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function startModule() {
+      const selectedAccounts = accounts.filter(a => a.selected);
+      if (selectedAccounts.length === 0) {
+        alert("Please select at least 1 account first!");
+        return;
+      }
+
+      const targetsRaw = document.getElementById("reportTargets").value.trim();
+      const targets = targetsRaw.split("\n").map(t => t.trim()).filter(Boolean);
+      if (targets.length === 0) {
+        alert("Please enter at least one target!");
+        return;
+      }
+
+      const reportType = document.getElementById("reportType").value;
+      const reason = document.getElementById("reportReason").value;
+      const addR1 = document.getElementById("addReason1").value;
+      const addR2 = document.getElementById("addReason2").value;
+      const delaySec = Math.max(1, parseInt(document.getElementById("delaySec").value || "1", 10));
+      const maxConcurrent = Math.max(1, parseInt(document.getElementById("maxConcurrent").value || "1", 10));
+      const activeAccounts = selectedAccounts.slice(0, maxConcurrent);
+
+      isRunning = true;
+      document.getElementById("btnStart").disabled = true;
+      document.getElementById("btnStop").disabled = false;
+      document.getElementById("btnStop").classList.add("active");
+
+      let processed = 0;
+      let success = 0;
+      let failed = 0;
+      let secondsElapsed = 0;
+
+      document.getElementById("statProcessed").textContent = "0";
+      document.getElementById("statSuccess").textContent = "0";
+      document.getElementById("statFailed").textContent = "0";
+      document.getElementById("statRuntime").textContent = "00:00";
+      document.getElementById("progressFill").style.width = "0%";
+      document.getElementById("progressText").textContent = "0%";
+
+      const banner = document.getElementById("workerBanner");
+      banner.style.display = "none";
+
+      timerInterval = setInterval(() => {
+        secondsElapsed++;
+        document.getElementById("statRuntime").textContent = formatTime(secondsElapsed);
+      }, 1000);
+
+      const modeCode = reportType === "Specific Message Link"
+        ? "specific_message"
+        : reportType.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+
+      appendLog("OK", "GUI configuration processed successfully", "log-ok");
+      appendLog("INFO", "Executing module function...");
+      appendLog("RAW", "============================================================", "log-dim");
+      appendLog("INFO", "MASS REPORTER v2");
+      appendLog("RAW", "============================================================", "log-dim");
+      appendLog("INFO", `[MODE] ${modeCode}`);
+      appendLog("INFO", `[TARGETS] ${targets.length}`);
+      appendLog("INFO", `[REASON] ${reason.toLowerCase()}`);
+      if (addR1 !== "None") appendLog("INFO", `[ADD_REASON_1] ${addR1.toLowerCase()}`);
+      if (addR2 !== "None") appendLog("INFO", `[ADD_REASON_2] ${addR2.toLowerCase()}`);
+      appendLog("INFO", `[ACCOUNTS] ${activeAccounts.length}`);
+      appendLog("RAW", "============================================================", "log-dim");
+
+      const totalSteps = activeAccounts.length * targets.length;
+      let stepDelay = 500;
+
+      activeAccounts.forEach((acc) => {
+        const t1 = setTimeout(() => {
+          if (!isRunning) return;
+          appendLog("INFO", `[${acc.phone}] Connected`);
+        }, stepDelay);
+        executionTimers.push(t1);
+        stepDelay += 450;
+
+        targets.forEach((target, idx) => {
+          const t2 = setTimeout(() => {
+            if (!isRunning) return;
+            appendLog("INFO", `[${acc.phone}] [1/${targets.length}] ${target}`);
+            appendLog("INFO", `[${acc.phone}] Reporting message #${idx + 1}`);
+          }, stepDelay);
+          executionTimers.push(t2);
+
+          stepDelay += delaySec * 700;
+
+          const t3 = setTimeout(() => {
+            if (!isRunning) return;
+            processed++;
+            success++;
+
+            document.getElementById("statProcessed").textContent = processed;
+            document.getElementById("statSuccess").textContent = success;
+
+            const pct = Math.round((processed / totalSteps) * 100);
+            document.getElementById("progressFill").style.width = pct + "%";
+            document.getElementById("progressText").textContent = pct + "%";
+
+            banner.style.display = "block";
+            banner.textContent = `${acc.phone}: ${success}`;
+
+            appendLog("OK", `[${acc.phone}] Reported - ${reason.toLowerCase()}`, "log-ok");
+            appendLog("INFO", `[${acc.phone}] 1 sent, 0 failed`);
+
+            if (processed === totalSteps) {
+              finishModule(success, failed);
+            }
+          }, stepDelay);
+          executionTimers.push(t3);
+          stepDelay += 350;
+        });
+      });
+    }
+
+    function finishModule(success, failed) {
+      clearInterval(timerInterval);
+      isRunning = false;
+      document.getElementById("btnStart").disabled = false;
+      document.getElementById("btnStop").disabled = true;
+      document.getElementById("btnStop").classList.remove("active");
+
+      appendLog("RAW", "============================================================", "log-dim");
+      appendLog("INFO", `DONE: ${success} sent | ${failed} failed`);
+      appendLog("RAW", "============================================================", "log-dim");
+      appendLog("OK", "Module completed successfully!", "log-ok");
+      appendLog("OK", "Module completed", "log-ok");
+    }
+
+    function stopModule() {
+      if (!isRunning) return;
+      isRunning = false;
+      clearInterval(timerInterval);
+      executionTimers.forEach(id => clearTimeout(id));
+      executionTimers = [];
+
+      document.getElementById("btnStart").disabled = false;
+      document.getElementById("btnStop").disabled = true;
+      document.getElementById("btnStop").classList.remove("active");
+      appendLog("WARN", "Module execution stopped by user.", "log-warn");
+    }
+
+    populateAdditionalReasons();
+    renderAccounts();
+    initBootLogs();
+  </script>
+</body>
+</html>
