@@ -1,13 +1,10 @@
 import asyncio
-import hashlib
-import hmac
 import os
 import random
 import re
 import threading
 import time
-from functools import wraps
-from flask import Flask, jsonify, make_response, redirect, render_template_string, request, url_for
+from flask import Flask, jsonify, redirect, render_template_string, request, url_for
 import requests
 from telethon import TelegramClient
 from telethon.errors import FloodWaitError
@@ -25,10 +22,6 @@ FIREBASE_DB_URL = (
     .rstrip("/")
 )
 FIREBASE_ROOT = "solutions_dashboard"
-
-DASH_USER = os.environ.get("DASH_USER", "admin").strip()
-DASH_PASS = os.environ.get("DASH_PASS", "1234").strip()
-AUTH_SECRET = os.environ.get("AUTH_SECRET", "tg-solutions-secret-key-2026").encode("utf-8")
 
 STATE = {
     "running": False,
@@ -57,49 +50,6 @@ REASON_OPTIONS = [
     ("spam", "Spam"),
     ("scam", "Scam / Fake account"),
 ]
-
-
-def make_auth_token(username: str) -> str:
-    payload = f"{username}:{int(time.time()) + 86400 * 7}"
-    sig = hmac.new(AUTH_SECRET, payload.encode("utf-8"), hashlib.sha256).hexdigest()
-    return f"{payload}:{sig}"
-
-
-def verify_auth_token(token: str) -> bool:
-    if not token or token.count(":") != 2:
-        return False
-    user, exp_str, sig = token.split(":", 2)
-    if user != DASH_USER or not exp_str.isdigit():
-        return False
-    if int(exp_str) < int(time.time()):
-        return False
-    expected = hmac.new(AUTH_SECRET, f"{user}:{exp_str}".encode("utf-8"), hashlib.sha256).hexdigest()
-    return hmac.compare_digest(sig, expected)
-
-
-def is_authenticated() -> bool:
-    token = request.cookies.get("tg_dash_auth", "")
-    return verify_auth_token(token)
-
-
-def login_required_page(fn):
-    @wraps(fn)
-    def wrapper(*args, **kwargs):
-        if not is_authenticated():
-            return redirect(url_for("login_page"))
-        return fn(*args, **kwargs)
-
-    return wrapper
-
-
-def login_required_api(fn):
-    @wraps(fn)
-    def wrapper(*args, **kwargs):
-        if not is_authenticated():
-            return jsonify({"ok": False, "error": "Unauthorized"}), 401
-        return fn(*args, **kwargs)
-
-    return wrapper
 
 
 def db_url(path: str) -> str:
@@ -702,65 +652,6 @@ def run_batch_job(payload: dict):
 load_initial_from_db()
 
 
-LOGIN_HTML = """
-<!doctype html>
-<html>
-<head>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Login — Telegram Expert Panel</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(circle at top, #0d2b26, #071212 70%);
-      font-family: 'Segoe UI', Arial, sans-serif; color: #e2f1ee; padding: 16px;
-    }
-    .login-box {
-      width: 100%; max-width: 390px; background: #0b1b1a; border: 1px solid #163a35;
-      border-radius: 10px; padding: 26px 24px; box-shadow: 0 12px 35px rgba(0,0,0,0.55);
-    }
-    .brand { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: #10b981; box-shadow: 0 0 10px #10b981; }
-    .brand h2 { margin: 0; font-size: 18px; font-weight: 600; color: #ecfdf5; }
-    .sub { font-size: 12px; color: #7ca39c; margin-bottom: 18px; }
-    label { display: block; font-size: 12px; color: #9ec2bb; margin-bottom: 6px; }
-    input {
-      width: 100%; padding: 10px 12px; border-radius: 6px; border: 1px solid #1b4640;
-      background: #071212; color: #f0fdfa; font-size: 14px; margin-bottom: 14px; outline: none;
-    }
-    input:focus { border-color: #10b981; }
-    button {
-      width: 100%; padding: 11px; border: none; border-radius: 6px;
-      background: #059669; color: #ffffff; font-weight: 600; font-size: 14px; cursor: pointer;
-    }
-    button:hover { background: #10b981; }
-    .err {
-      background: rgba(220, 38, 38, 0.16); border: 1px solid rgba(248, 113, 113, 0.4);
-      color: #fca5a5; padding: 9px 12px; border-radius: 6px; font-size: 12px; margin-bottom: 14px;
-    }
-  </style>
-</head>
-<body>
-  <form class="login-box" method="post" action="/login">
-    <div class="brand">
-      <span class="dot"></span>
-      <h2>Telegram Expert — Sign In</h2>
-    </div>
-    <div class="sub">Enter your panel credentials to access the control dashboard.</div>
-    {% if error %}
-      <div class="err">{{ error }}</div>
-    {% endif %}
-    <label for="username">Username</label>
-    <input id="username" name="username" type="text" required autocomplete="username" placeholder="Username">
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Password">
-    <button type="submit">Sign In</button>
-  </form>
-</body>
-</html>
-"""
-
-
 DASHBOARD_HTML = """
 <!doctype html>
 <html>
@@ -783,10 +674,6 @@ DASHBOARD_HTML = """
       color: #34d399; padding: 2px 8px; border-radius: 999px; font-size: 11px;
     }
     .topbar-right { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #8cb3ac; }
-    .btn-logout {
-      background: #132a27; color: #cbd5e1; border: 1px solid #224944;
-      padding: 4px 10px; border-radius: 5px; text-decoration: none; font-size: 12px;
-    }
     .layout { display: grid; grid-template-columns: 235px 1fr 1.15fr; min-height: calc(100vh - 44px); }
 
     .sidebar {
@@ -885,8 +772,7 @@ DASHBOARD_HTML = """
       <span id="activeModuleBadge" class="badge">Module: Reporter</span>
     </div>
     <div class="topbar-right">
-      <span>User: <strong>{{ username }}</strong></span>
-      <a class="btn-logout" href="/logout">Logout</a>
+      <span>Direct Access</span>
     </div>
   </div>
 
@@ -1347,10 +1233,6 @@ async function clearLogs() {
 
 async function pollStatus() {
   const res = await fetch('/api/status');
-  if (res.status === 401) {
-    window.location.href = '/login';
-    return;
-  }
   const data = await res.json();
   document.getElementById('jobBadge').textContent = data.running ? 'RUNNING' : 'IDLE';
   document.getElementById('stSent').textContent = data.stats.sent;
@@ -1374,32 +1256,15 @@ pollStatus();
 
 @app.route("/login", methods=["GET", "POST"])
 def login_page():
-    if request.method == "POST":
-        u = (request.form.get("username") or "").strip()
-        p = (request.form.get("password") or "").strip()
-        if hmac.compare_digest(u, DASH_USER) and hmac.compare_digest(p, DASH_PASS):
-            resp = make_response(redirect(url_for("index")))
-            resp.set_cookie(
-                "tg_dash_auth",
-                make_auth_token(u),
-                max_age=86400 * 7,
-                httponly=True,
-                samesite="Lax",
-            )
-            return resp
-        return render_template_string(LOGIN_HTML, error="Invalid username or password.")
-    return render_template_string(LOGIN_HTML, error=None)
+    return redirect(url_for("index"))
 
 
 @app.route("/logout")
 def logout_page():
-    resp = make_response(redirect(url_for("login_page")))
-    resp.delete_cookie("tg_dash_auth")
-    return resp
+    return redirect(url_for("index"))
 
 
 @app.route("/")
-@login_required_page
 def index():
     with STATE_LOCK:
         saved_list = list(STATE["saved_sessions"])
@@ -1415,7 +1280,6 @@ def index():
     )
     return render_template_string(
         DASHBOARD_HTML,
-        username=DASH_USER,
         running=running,
         has_api_id=bool(os.environ.get("TG_API_ID", "").strip()),
         has_api_hash=bool(os.environ.get("TG_API_HASH", "").strip()),
@@ -1437,7 +1301,6 @@ def health():
 
 
 @app.route("/api/save-sessions", methods=["POST"])
-@login_required_api
 def api_save_sessions():
     payload = request.get_json(force=True, silent=True) or {}
     raw = str(payload.get("sessions") or "")
@@ -1450,7 +1313,6 @@ def api_save_sessions():
 
 
 @app.route("/api/start", methods=["POST"])
-@login_required_api
 def api_start():
     if STATE["running"]:
         return jsonify({"ok": False, "error": "Already running"}), 400
@@ -1461,7 +1323,6 @@ def api_start():
 
 
 @app.route("/api/stop", methods=["POST"])
-@login_required_api
 def api_stop():
     with STATE_LOCK:
         STATE["stop_requested"] = True
@@ -1470,7 +1331,6 @@ def api_stop():
 
 
 @app.route("/api/clear", methods=["POST"])
-@login_required_api
 def api_clear():
     with STATE_LOCK:
         STATE["logs"] = []
@@ -1481,7 +1341,6 @@ def api_clear():
 
 
 @app.route("/api/status")
-@login_required_api
 def api_status():
     with STATE_LOCK:
         return jsonify({
