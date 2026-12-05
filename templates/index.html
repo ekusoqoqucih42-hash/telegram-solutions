@@ -9,10 +9,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-main: #0e101c;
-      --bg-gradient: radial-gradient(circle at 50% 0%, #241942 0%, #121424 45%, #0b0d17 100%);
-      --card-border: #262b44;
-      --input-bg: #10121f;
+      --bg-main: #0c0e1a;
+      --bg-gradient: radial-gradient(circle at 50% 0%, #261847 0%, #121426 45%, #090b14 100%);
+      --card-bg: rgba(20, 23, 40, 0.9);
+      --card-border: #272d49;
+      --input-bg: #0f1220;
       --cyan: #24c6f5;
       --green: #10b981;
       --green-bg: rgba(16, 185, 129, 0.14);
@@ -32,22 +33,22 @@
       background-image: var(--bg-gradient);
       color: var(--text-main);
       min-height: 100vh;
-      padding-bottom: 60px;
+      padding-bottom: 64px;
       overflow-x: hidden;
     }
 
     .top-bar {
       display: flex;
       justify-content: flex-end;
-      padding: 18px 24px 10px;
+      padding: 18px 24px 8px;
     }
 
     .status-pill {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(23, 26, 43, 0.9);
-      border: 1px solid #29304d;
+      background: rgba(21, 24, 42, 0.92);
+      border: 1px solid #2b3252;
       padding: 7px 14px;
       border-radius: 999px;
       font-size: 12.5px;
@@ -69,7 +70,7 @@
     }
 
     .container {
-      max-width: 1320px;
+      max-width: 1360px;
       margin: 0 auto;
       padding: 0 24px;
     }
@@ -77,7 +78,7 @@
     .hero-header {
       text-align: center;
       margin-top: 4px;
-      margin-bottom: 22px;
+      margin-bottom: 24px;
     }
 
     .hero-title-row {
@@ -92,10 +93,32 @@
       font-size: 34px;
       font-weight: 800;
       letter-spacing: 2px;
-      background: linear-gradient(90deg, #93c5fd 0%, #c4b5fd 50%, #a5b4fc 100%);
+      background: linear-gradient(90deg, #93c5fd 0%, #c4b5fd 50%, #67e8f9 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       text-transform: uppercase;
+    }
+
+    .hero-sub-badges {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .contact-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 999px;
+      text-decoration: none;
     }
 
     .version-badge {
@@ -110,19 +133,19 @@
     }
 
     .panel {
-      background: rgba(22, 25, 42, 0.88);
+      background: var(--card-bg);
       border: 1px solid var(--card-border);
       border-radius: 14px;
-      padding: 22px 24px;
-      margin-bottom: 24px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      padding: 20px 24px;
+      margin-bottom: 22px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
     }
 
     .panel-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
       flex-wrap: wrap;
       gap: 12px;
     }
@@ -131,21 +154,36 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 700;
       color: #e2e8f0;
+    }
+
+    .lock-box {
+      background: #15192c;
+      border: 1px dashed #37416b;
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .lock-box input {
+      max-width: 220px;
     }
 
     .admin-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 16px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .field-card {
-      background: #1a1e33;
-      border: 1px solid #272d48;
+      background: #181c30;
+      border: 1px solid #262c47;
       border-radius: 10px;
       padding: 14px;
     }
@@ -155,7 +193,14 @@
       font-size: 12px;
       font-weight: 600;
       color: #cbd5e1;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
+    }
+
+    .field-hint {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
     }
 
     .dark-input, .dark-select {
@@ -203,22 +248,7 @@
     .btn-purple { background: #4f46e5; color: #fff; }
     .btn-cyan { background: #0ea5e9; color: #fff; }
     .btn-green { background: #059669; color: #fff; }
-    .btn-red { background: #be123c; color: #fff; padding: 5px 10px; font-size: 11px; }
-
-    .lock-box {
-      background: #171b2e;
-      border: 1px dashed #37416b;
-      border-radius: 10px;
-      padding: 16px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .lock-box input {
-      max-width: 240px;
-    }
+    .btn-red { background: #be123c; color: #fff; padding: 6px 11px; font-size: 11px; }
 
     .pill-stat {
       background: #1c2036;
@@ -239,7 +269,7 @@
     }
 
     .acc-card {
-      background: #1b1f34;
+      background: #191d32;
       border: 1.5px solid #282e4a;
       border-radius: 10px;
       padding: 12px 14px;
@@ -270,26 +300,39 @@
       word-break: break-all;
     }
 
+    .acc-badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
     .badge-valid {
-      display: inline-block;
       background: var(--green-bg);
       color: #34d399;
       font-size: 10.5px;
       font-weight: 600;
       padding: 2px 7px;
       border-radius: 5px;
-      width: fit-content;
+    }
+
+    .badge-proxy {
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
     }
 
     .categories-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 18px;
-      margin-bottom: 24px;
+      margin-bottom: 22px;
     }
 
     .category-col {
-      background: rgba(22, 25, 42, 0.88);
+      background: var(--card-bg);
       border: 1px solid var(--card-border);
       border-radius: 14px;
       padding: 18px;
@@ -307,7 +350,7 @@
     }
 
     .module-card {
-      background: #1b1f34;
+      background: #191d32;
       border: 1.5px solid #282e4a;
       border-radius: 10px;
       padding: 13px 14px;
@@ -316,7 +359,7 @@
 
     .module-card.active {
       border-color: var(--cyan);
-      background: rgba(36, 198, 245, 0.08);
+      background: rgba(36, 198, 245, 0.09);
     }
 
     .mod-tag {
@@ -346,11 +389,11 @@
       margin-top: 6px;
     }
 
-    .exec-form-grid {
+    .exec-grid-3 {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
-      margin-bottom: 16px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 14px;
     }
 
     .btn-start {
@@ -383,7 +426,7 @@
     }
 
     .stat-card {
-      background: #1a1e33;
+      background: #181c30;
       border: 1px solid #272d48;
       border-radius: 10px;
       padding: 16px;
@@ -431,11 +474,11 @@
     }
 
     .terminal-box {
-      background: #0a0c14;
+      background: #090b13;
       border: 1px solid #22273e;
       border-radius: 10px;
       padding: 14px;
-      height: 220px;
+      height: 230px;
       overflow-y: auto;
       font-family: 'JetBrains Mono', monospace;
       font-size: 12px;
@@ -448,8 +491,14 @@
     .log-ok { color: #34d399; font-weight: 600; }
     .log-err { color: #f87171; font-weight: 600; }
 
-    @media (max-width: 900px) {
-      .admin-grid, .accounts-grid, .categories-grid, .exec-form-grid, .stats-grid {
+    @media (max-width: 1024px) {
+      .exec-grid-3, .accounts-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 820px) {
+      .admin-grid, .accounts-grid, .categories-grid, .exec-grid-3, .stats-grid {
         grid-template-columns: 1fr;
       }
     }
@@ -465,13 +514,6 @@
   </div>
 
   <div class="container">
-    <header class="hero-header">
-      <div class="hero-title-row">
-        <h1 class="hero-title">TELEGRAM SOLUTIONS</h1>
-      </div>
-      <span class="version-badge">v3.1 - Admin Edition</span>
-    </header>
-
     <section class="panel" id="adminPanelSection">
       <div class="panel-header">
         <div class="panel-title">
@@ -499,7 +541,7 @@
           </div>
         </div>
 
-        <div class="btn-row" style="margin-bottom: 18px;">
+        <div class="btn-row" style="margin-bottom: 16px;">
           <button type="button" class="btn-action btn-green" id="saveApiBtn">Save API Config</button>
         </div>
 
@@ -512,6 +554,16 @@
         </div>
       </div>
     </section>
+
+    <header class="hero-header">
+      <div class="hero-title-row">
+        <h1 class="hero-title">TELEGRAM SOLUTIONS</h1>
+      </div>
+      <div class="hero-sub-badges">
+        <a href="https://t.me/proxyvpnservice17" target="_blank" class="contact-pill">Contact Us</a>
+        <span class="version-badge">v3.0 - Dynamic Edition</span>
+      </div>
+    </header>
 
     <section class="panel">
       <div class="panel-header">
@@ -531,30 +583,46 @@
 
     <div class="categories-grid">
       <div class="category-col">
-        <div class="category-header">Account Verification</div>
-        <div class="module-card active" data-module="CHECK ACCOUNTS" data-code="M9">
+        <div class="category-header">Mass Mailings</div>
+        <div class="module-card" data-module="MASS DM WITH USERNAME" data-code="M1">
+          <div><span class="mod-tag">M1</span><span class="mod-name">MASS DM WITH USERNAME</span></div>
+          <p class="mod-desc">Sends bulk messages to usernames</p>
+        </div>
+        <div class="module-card" data-module="MASS DM WITH PHONE NUMBER" data-code="M2">
+          <div><span class="mod-tag">M2</span><span class="mod-name">MASS DM WITH PHONE NUMBER</span></div>
+          <p class="mod-desc">Sends bulk messages to phone numbers</p>
+        </div>
+      </div>
+
+      <div class="category-col">
+        <div class="category-header">Group Management</div>
+        <div class="module-card" data-module="JOIN GROUPS/CHANNELS" data-code="M4">
+          <div><span class="mod-tag">M4</span><span class="mod-name">JOIN GROUPS/CHANNELS</span></div>
+          <p class="mod-desc">Joins groups or channels in bulk</p>
+        </div>
+        <div class="module-card" data-module="LEAVE GROUPS/CHANNELS" data-code="M5">
+          <div><span class="mod-tag">M5</span><span class="mod-name">LEAVE GROUPS/CHANNELS</span></div>
+          <p class="mod-desc">Leaves groups or channels in bulk</p>
+        </div>
+      </div>
+
+      <div class="category-col">
+        <div class="category-header">Account Management</div>
+        <div class="module-card" data-module="CHECK ACCOUNTS" data-code="M9">
           <div><span class="mod-tag">M9</span><span class="mod-name">CHECK ACCOUNTS</span></div>
-          <p class="mod-desc">Verifies session authorization & account ID</p>
+          <p class="mod-desc">Checks account status and restrictions</p>
+        </div>
+        <div class="module-card active" data-module="MASS REPORTER - ADVANCED" data-code="M12">
+          <div><span class="mod-tag">M12</span><span class="mod-name">MASS REPORTER - ADVANCED</span></div>
+          <p class="mod-desc">Advanced reporting system with all Telegram report reasons</p>
         </div>
         <div class="module-card" data-module="SPAMBOT CHECK" data-code="M13">
           <div><span class="mod-tag">M13</span><span class="mod-name">SPAMBOT CHECK</span></div>
-          <p class="mod-desc">Checks account limitation via @SpamBot</p>
+          <p class="mod-desc">Checks accounts via @SpamBot</p>
         </div>
-      </div>
-
-      <div class="category-col">
-        <div class="category-header">Group Tools</div>
-        <div class="module-card" data-module="JOIN GROUPS/CHANNELS" data-code="M4">
-          <div><span class="mod-tag">M4</span><span class="mod-name">JOIN GROUPS/CHANNELS</span></div>
-          <p class="mod-desc">Joins public targets listed below</p>
-        </div>
-      </div>
-
-      <div class="category-col">
-        <div class="category-header">Account Details</div>
         <div class="module-card" data-module="ACCOUNT INFO" data-code="M15">
           <div><span class="mod-tag">M15</span><span class="mod-name">ACCOUNT INFO</span></div>
-          <p class="mod-desc">Shows user ID, phone & premium status</p>
+          <p class="mod-desc">Scrapes account details and status</p>
         </div>
       </div>
     </div>
@@ -562,25 +630,103 @@
     <section class="panel">
       <div class="panel-header">
         <div class="panel-title">Module Execution</div>
-        <span class="version-badge" id="activeModuleBadge">M9 • CHECK ACCOUNTS</span>
+        <span class="version-badge" id="activeModuleBadge">M12 • MASS REPORTER - ADVANCED</span>
       </div>
 
-      <div class="exec-form-grid">
+      <div class="exec-grid-3">
         <div class="field-card">
-          <label class="field-label" for="targetsInput">Targets (for M4 Join)</label>
-          <textarea id="targetsInput" class="dark-input" placeholder="@channelusername&#10;https://t.me/groupname"></textarea>
-        </div>
-
-        <div class="field-card">
-          <label class="field-label" for="delayInput">Delay Between Accounts (sec)</label>
-          <input type="number" id="delayInput" class="dark-input" value="2" min="1" max="60" />
-        </div>
-
-        <div class="field-card">
-          <label class="field-label" for="execMode">Mode</label>
-          <select id="execMode" class="dark-select">
-            <option value="safe" selected>Safe Sequential</option>
+          <label class="field-label" for="reportTypeSelect">Report Type</label>
+          <select id="reportTypeSelect" class="dark-select">
+            <option value="Channel / Group / Bot">Channel / Group / Bot</option>
+            <option value="Specific Message Link" selected>Specific Message Link</option>
+            <option value="Profile Photo">Profile Photo</option>
+            <option value="Bot Direct Complaint">Bot Direct Complaint</option>
           </select>
+          <span class="field-hint">Select what you want to report</span>
+        </div>
+
+        <div class="field-card">
+          <label class="field-label" for="targetsInput">Targets</label>
+          <textarea id="targetsInput" class="dark-input" placeholder="@username&#10;@channelname&#10;https://t.me/channelname/123"></textarea>
+          <span class="field-hint">Enter targets (one per line)</span>
+        </div>
+
+        <div class="field-card">
+          <label class="field-label" for="reportScopeSelect">Report Scope</label>
+          <select id="reportScopeSelect" class="dark-select">
+            <option value="Post Only" selected>Post Only</option>
+            <option value="Last Message">Last Message</option>
+            <option value="Last 10 Messages">Last 10 Messages</option>
+            <option value="All Messages (max 100)">All Messages (max 100)</option>
+          </select>
+          <span class="field-hint">What to include in the report</span>
+        </div>
+
+        <div class="field-card">
+          <label class="field-label" for="reportReasonSelect">Report Reason</label>
+          <select id="reportReasonSelect" class="dark-select">
+            <option value="Spam - Promoting Content" selected>Spam - Promoting Content</option>
+            <option value="Spam - Promoting Illegal">Spam - Promoting Illegal</option>
+            <option value="Spam - Insults/False Info">Spam - Insults/False Info</option>
+            <option value="Spam - Impersonation">Spam - Impersonation</option>
+            <option value="Scam - Financial Fraud">Scam - Financial Fraud</option>
+            <option value="Scam - Malware/Phishing">Scam - Malware/Phishing</option>
+            <option value="Violence - Terrorism">Violence - Terrorism</option>
+            <option value="Violence - Organized Crime">Violence - Organized Crime</option>
+            <option value="Child Abuse - Sexual (CSAM)">Child Abuse - Sexual (CSAM)</option>
+            <option value="Illegal - Drugs">Illegal - Drugs</option>
+            <option value="Illegal - Weapons">Illegal - Weapons</option>
+            <option value="Copyright Violation">Copyright Violation</option>
+            <option value="Personal Data - Phone/Address">Personal Data - Phone/Address</option>
+            <option value="Other - I Don't Like It">Other - I Don't Like It</option>
+          </select>
+          <span class="field-hint">Select the main reason for reporting</span>
+        </div>
+      </div>
+
+      <div class="exec-grid-3">
+        <div class="field-card">
+          <label class="field-label" for="addReason1">Additional Reason 1 (Optional)</label>
+          <select id="addReason1" class="dark-select">
+            <option value="None" selected>None</option>
+            <option value="Spam - Promoting Content">Spam - Promoting Content</option>
+            <option value="Scam - Financial Fraud">Scam - Financial Fraud</option>
+            <option value="Violence - Animal Abuse">Violence - Animal Abuse</option>
+            <option value="Copyright Violation">Copyright Violation</option>
+          </select>
+          <span class="field-hint">Add another reason (optional)</span>
+        </div>
+
+        <div class="field-card">
+          <label class="field-label" for="addReason2">Additional Reason 2 (Optional)</label>
+          <select id="addReason2" class="dark-select">
+            <option value="None" selected>None</option>
+            <option value="Illegal - Weapons">Illegal - Weapons</option>
+            <option value="Illegal - Hacking Tools">Illegal - Hacking Tools</option>
+            <option value="Adult - Sexual Services">Adult - Sexual Services</option>
+            <option value="Copyright Violation">Copyright Violation</option>
+          </select>
+          <span class="field-hint">Add another reason (optional)</span>
+        </div>
+
+        <div class="field-card">
+          <label class="field-label" for="reportMessageInput">Report Message (Optional)</label>
+          <textarea id="reportMessageInput" class="dark-input" placeholder="Example: This channel is selling fake documents."></textarea>
+          <span class="field-hint">Optional - adds context to reports</span>
+        </div>
+
+        <div class="field-card">
+          <label class="field-label" for="delayInput">Delay Between Targets (sec)</label>
+          <input type="number" id="delayInput" class="dark-input" value="1" min="0.5" max="60" step="0.5" />
+          <span class="field-hint">Wait time between targets</span>
+        </div>
+      </div>
+
+      <div class="exec-grid-3" style="grid-template-columns: repeat(3, 1fr);">
+        <div class="field-card">
+          <label class="field-label" for="maxConcurrentInput">Max Concurrent Accounts</label>
+          <input type="number" id="maxConcurrentInput" class="dark-input" value="1" min="1" max="50" />
+          <span class="field-hint">Accounts to run simultaneously</span>
         </div>
       </div>
 
@@ -636,7 +782,7 @@
     const unlockAdminBtn = document.getElementById('unlockAdminBtn');
     const lockAdminBtn = document.getElementById('lockAdminBtn');
 
-    let activeModuleCode = "M9";
+    let activeModuleCode = "M12";
     let pollInterval = null;
     let runtimeInterval = null;
     let renderedLogCount = 0;
@@ -801,7 +947,10 @@
               <span class="acc-phone">${accName}</span>
               <button type="button" class="btn-action btn-red" onclick="deleteSession('${accName}', event)">Delete</button>
             </div>
-            <span class="badge-valid">DB Session Ready</span>
+            <div class="acc-badges">
+              <span class="badge-valid">Valid</span>
+              <span class="badge-proxy">DB Session</span>
+            </div>
           `;
           card.addEventListener('click', () => {
             card.classList.toggle('selected');
@@ -857,15 +1006,29 @@
 
       const targets = document.getElementById('targetsInput').value
         .split('\n').map(t => t.trim()).filter(Boolean);
-      const delay = Math.max(1, parseFloat(document.getElementById('delayInput').value) || 2);
+      const delay = Math.max(0.5, parseFloat(document.getElementById('delayInput').value) || 1);
 
       terminalBox.innerHTML = '';
       renderedLogCount = 0;
 
+      const payload = {
+        accounts: selectedAccounts,
+        module: activeModuleCode,
+        targets,
+        delay,
+        report_type: document.getElementById('reportTypeSelect').value,
+        report_scope: document.getElementById('reportScopeSelect').value,
+        report_reason: document.getElementById('reportReasonSelect').value,
+        additional_reason_1: document.getElementById('addReason1').value,
+        additional_reason_2: document.getElementById('addReason2').value,
+        report_message: document.getElementById('reportMessageInput').value,
+        max_concurrent: parseInt(document.getElementById('maxConcurrentInput').value, 10) || 1
+      };
+
       const res = await fetch('/api/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accounts: selectedAccounts, module: activeModuleCode, targets, delay })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (!res.ok) {
@@ -913,6 +1076,8 @@
     }
 
     appendLog('INF', 'Telegram Solutions initialized');
+    appendLog('INF', 'Connected to backend');
+    appendLog('INF', 'Loaded DB sessions');
     if (adminPassword) {
       tryUnlockAdmin(adminPassword);
     }
