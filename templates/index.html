@@ -180,10 +180,6 @@
       font-size: 12px;
     }
 
-    .template-editor {
-      min-height: 170px !important;
-    }
-
     .btn-row {
       display: flex;
       align-items: center;
@@ -469,65 +465,42 @@
   </div>
 
   <div class="container">
-    <!-- ADMIN PANEL: ঠিক Connected-এর নিচে -->
     <section class="panel" id="adminPanelSection">
       <div class="panel-header">
         <div class="panel-title">
-          <span>🔒</span>
-          <span>Admin Panel (Password: 2026)</span>
+          <span>Admin Panel</span>
         </div>
         <button type="button" class="btn-action btn-red" id="lockAdminBtn" style="display:none;">Lock Admin</button>
       </div>
 
       <div class="lock-box" id="adminLockBox">
-        <span style="font-size:13px; color:#cbd5e1;">Admin Panel খুলতে পাসওয়ার্ড দিন:</span>
-        <input type="password" id="adminPassInput" class="dark-input" placeholder="Admin Password" />
-        <button type="button" class="btn-action btn-green" id="unlockAdminBtn">🔓 Unlock Admin</button>
+        <span style="font-size:13px; color:#cbd5e1;">Enter password to unlock Admin Panel:</span>
+        <input type="password" id="adminPassInput" class="dark-input" placeholder="Password (2026)" />
+        <button type="button" class="btn-action btn-green" id="unlockAdminBtn">Unlock Admin</button>
       </div>
 
       <div id="adminBody" style="display:none;">
         <div class="admin-grid">
           <div class="field-card">
-            <label class="field-label" for="apiIdInput">🔑 Telegram API_ID</label>
+            <label class="field-label" for="apiIdInput">Telegram API_ID</label>
             <input type="text" id="apiIdInput" class="dark-input" placeholder="e.g. 24891234" />
           </div>
 
           <div class="field-card">
-            <label class="field-label" for="apiHashInput">🔐 Telegram API_HASH</label>
+            <label class="field-label" for="apiHashInput">Telegram API_HASH</label>
             <input type="password" id="apiHashInput" class="dark-input" placeholder="e.g. 9f8e7d6c5b4a3210fedcba9876543210" />
-          </div>
-
-          <div class="field-card" style="grid-column: 1 / -1;">
-            <label class="field-label" for="firebaseUrlInput">🗄️ Firebase Realtime Database URL</label>
-            <input
-              type="text"
-              id="firebaseUrlInput"
-              class="dark-input"
-              value="https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app"
-            />
           </div>
         </div>
 
         <div class="btn-row" style="margin-bottom: 18px;">
-          <button type="button" class="btn-action btn-green" id="saveApiBtn">💾 Save API & DB Config</button>
+          <button type="button" class="btn-action btn-green" id="saveApiBtn">Save API Config</button>
         </div>
 
-        <div class="admin-grid">
-          <div class="field-card">
-            <label class="field-label" for="sessionFileInput">📁 Upload .session File (Saves to Firebase DB)</label>
-            <input type="file" id="sessionFileInput" accept=".session" class="dark-input" />
-            <div class="btn-row">
-              <button type="button" class="btn-action btn-cyan" id="uploadSessionBtn">⬆️ Upload Session</button>
-            </div>
-          </div>
-
-          <div class="field-card">
-            <label class="field-label" for="templateEditor">📄 Templates / index.html Editor</label>
-            <textarea id="templateEditor" class="dark-input template-editor" placeholder="Loading index.html..."></textarea>
-            <div class="btn-row">
-              <button type="button" class="btn-action btn-purple" id="loadTemplateBtn">🔄 Reload HTML</button>
-              <button type="button" class="btn-action btn-green" id="saveTemplateBtn">💾 Save index.html</button>
-            </div>
+        <div class="field-card">
+          <label class="field-label" for="sessionFileInput">Upload .session File (Saves to Firebase DB)</label>
+          <input type="file" id="sessionFileInput" accept=".session" class="dark-input" />
+          <div class="btn-row">
+            <button type="button" class="btn-action btn-cyan" id="uploadSessionBtn">Upload Session</button>
           </div>
         </div>
       </div>
@@ -535,34 +508,30 @@
 
     <header class="hero-header">
       <div class="hero-title-row">
-        <span>🚀</span>
         <h1 class="hero-title">TELEGRAM SOLUTIONS</h1>
       </div>
-      <span class="version-badge">v3.1 - Password Protected Admin</span>
+      <span class="version-badge">v3.1 - Admin Edition</span>
     </header>
 
-    <!-- Accounts Section -->
     <section class="panel">
       <div class="panel-header">
         <div class="panel-title">
-          <span>👥</span>
           <span>Accounts (<span id="totalAccountsCount">0</span>)</span>
         </div>
 
         <div class="panel-header" style="margin-bottom:0; gap:8px;">
-          <div class="pill-stat">☑️ Selected: <strong id="selectedCount">0</strong></div>
-          <button type="button" class="btn-action btn-purple" id="selectAllBtn">✅ Select All</button>
-          <button type="button" class="btn-action btn-cyan" id="refreshAccBtn">🔄 Refresh</button>
+          <div class="pill-stat">Selected: <strong id="selectedCount">0</strong></div>
+          <button type="button" class="btn-action btn-purple" id="selectAllBtn">Select All</button>
+          <button type="button" class="btn-action btn-cyan" id="refreshAccBtn">Refresh</button>
         </div>
       </div>
 
       <div class="accounts-grid" id="accountsGrid"></div>
     </section>
 
-    <!-- Modules -->
     <div class="categories-grid">
       <div class="category-col">
-        <div class="category-header">🛡️ Account Verification</div>
+        <div class="category-header">Account Verification</div>
         <div class="module-card active" data-module="CHECK ACCOUNTS" data-code="M9">
           <div><span class="mod-tag">M9</span><span class="mod-name">CHECK ACCOUNTS</span></div>
           <p class="mod-desc">Verifies session authorization & account ID</p>
@@ -574,7 +543,7 @@
       </div>
 
       <div class="category-col">
-        <div class="category-header">👥 Group Tools</div>
+        <div class="category-header">Group Tools</div>
         <div class="module-card" data-module="JOIN GROUPS/CHANNELS" data-code="M4">
           <div><span class="mod-tag">M4</span><span class="mod-name">JOIN GROUPS/CHANNELS</span></div>
           <p class="mod-desc">Joins public targets listed below</p>
@@ -582,7 +551,7 @@
       </div>
 
       <div class="category-col">
-        <div class="category-header">📊 Account Details</div>
+        <div class="category-header">Account Details</div>
         <div class="module-card" data-module="ACCOUNT INFO" data-code="M15">
           <div><span class="mod-tag">M15</span><span class="mod-name">ACCOUNT INFO</span></div>
           <p class="mod-desc">Shows user ID, phone & premium status</p>
@@ -590,26 +559,25 @@
       </div>
     </div>
 
-    <!-- Execution -->
     <section class="panel">
       <div class="panel-header">
-        <div class="panel-title">⚡ Module Execution</div>
+        <div class="panel-title">Module Execution</div>
         <span class="version-badge" id="activeModuleBadge">M9 • CHECK ACCOUNTS</span>
       </div>
 
       <div class="exec-form-grid">
         <div class="field-card">
-          <label class="field-label" for="targetsInput">🎯 Targets (for M4 Join)</label>
+          <label class="field-label" for="targetsInput">Targets (for M4 Join)</label>
           <textarea id="targetsInput" class="dark-input" placeholder="@channelusername&#10;https://t.me/groupname"></textarea>
         </div>
 
         <div class="field-card">
-          <label class="field-label" for="delayInput">⏱️ Delay Between Accounts (sec)</label>
+          <label class="field-label" for="delayInput">Delay Between Accounts (sec)</label>
           <input type="number" id="delayInput" class="dark-input" value="2" min="1" max="60" />
         </div>
 
         <div class="field-card">
-          <label class="field-label" for="execMode">📌 Mode</label>
+          <label class="field-label" for="execMode">Mode</label>
           <select id="execMode" class="dark-select">
             <option value="safe" selected>Safe Sequential</option>
           </select>
@@ -617,8 +585,8 @@
       </div>
 
       <div class="btn-row">
-        <button type="button" class="btn-start" id="startBtn">▶ Start Module</button>
-        <button type="button" class="btn-stop" id="stopBtn" disabled>⏹ Stop Module</button>
+        <button type="button" class="btn-start" id="startBtn">Start Module</button>
+        <button type="button" class="btn-stop" id="stopBtn" disabled>Stop Module</button>
       </div>
 
       <div class="stats-grid">
@@ -650,6 +618,8 @@
   </div>
 
   <script>
+    const DEFAULT_FIREBASE_URL = 'https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app';
+
     const accountsGrid = document.getElementById('accountsGrid');
     const selectedCountEl = document.getElementById('selectedCount');
     const totalAccountsCount = document.getElementById('totalAccountsCount');
@@ -672,6 +642,7 @@
     let renderedLogCount = 0;
     let elapsedSeconds = 0;
     let adminPassword = sessionStorage.getItem('tg_admin_pass') || '';
+    let currentFirebaseUrl = DEFAULT_FIREBASE_URL;
 
     function adminHeaders(extra = {}) {
       return Object.assign({ 'X-Admin-Password': adminPassword }, extra);
@@ -710,22 +681,21 @@
       adminBody.style.display = 'block';
       lockAdminBtn.style.display = 'inline-flex';
       await loadAdminConfig();
-      await loadTemplateHtml();
       return true;
     }
 
     unlockAdminBtn.addEventListener('click', async () => {
       const pass = adminPassInput.value.trim();
       if (!pass) {
-        appendLog('ERR', 'Admin Password দিন।');
+        appendLog('ERR', 'Please enter Admin Password.');
         return;
       }
       const ok = await tryUnlockAdmin(pass);
       if (!ok) {
-        appendLog('ERR', 'ভুল Admin Password!');
+        appendLog('ERR', 'Invalid Admin Password.');
       } else {
         adminPassInput.value = '';
-        appendLog('OK', '🔓 Admin Panel unlocked.');
+        appendLog('OK', 'Admin Panel unlocked.');
       }
     });
 
@@ -735,7 +705,7 @@
       adminLockBox.style.display = 'flex';
       adminBody.style.display = 'none';
       lockAdminBtn.style.display = 'none';
-      appendLog('INF', '🔒 Admin Panel locked.');
+      appendLog('INF', 'Admin Panel locked.');
     });
 
     async function loadAdminConfig() {
@@ -745,36 +715,26 @@
       const data = await res.json();
       document.getElementById('apiIdInput').value = data.api_id || '';
       document.getElementById('apiHashInput').value = data.api_hash || '';
-      document.getElementById('firebaseUrlInput').value =
-        data.firebase_url || 'https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app';
-    }
-
-    async function loadTemplateHtml() {
-      if (!adminPassword) return;
-      const res = await fetch('/api/admin/template', { headers: adminHeaders() });
-      if (!res.ok) return;
-      const data = await res.json();
-      document.getElementById('templateEditor').value = data.html || '';
+      currentFirebaseUrl = data.firebase_url || DEFAULT_FIREBASE_URL;
     }
 
     document.getElementById('saveApiBtn').addEventListener('click', async () => {
       const api_id = document.getElementById('apiIdInput').value.trim();
       const api_hash = document.getElementById('apiHashInput').value.trim();
-      const firebase_url = document.getElementById('firebaseUrlInput').value.trim();
       const res = await fetch('/api/admin/config', {
         method: 'POST',
         headers: adminHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ api_id, api_hash, firebase_url })
+        body: JSON.stringify({ api_id, api_hash, firebase_url: currentFirebaseUrl })
       });
       const data = await res.json();
       if (!res.ok) appendLog('ERR', data.error || 'API save failed.');
-      else appendLog('OK', 'API Config ও Firebase DB সেটিং সেভ হয়েছে।');
+      else appendLog('OK', 'API Config saved.');
     });
 
     document.getElementById('uploadSessionBtn').addEventListener('click', async () => {
       const fileInput = document.getElementById('sessionFileInput');
       if (!fileInput.files || fileInput.files.length === 0) {
-        appendLog('ERR', 'আগে একটি .session ফাইল সিলেক্ট করুন।');
+        appendLog('ERR', 'Please select a .session file first.');
         return;
       }
       const formData = new FormData();
@@ -789,30 +749,16 @@
       if (!res.ok) {
         appendLog('ERR', data.error || 'Upload failed.');
       } else {
-        appendLog('OK', `Firebase DB-তে আপলোড সম্পন্ন: ${data.session}.session`);
+        appendLog('OK', `Uploaded to Firebase DB: ${data.session}.session`);
         fileInput.value = '';
         await loadRealAccounts();
       }
     });
 
-    document.getElementById('loadTemplateBtn').addEventListener('click', loadTemplateHtml);
-
-    document.getElementById('saveTemplateBtn').addEventListener('click', async () => {
-      const html = document.getElementById('templateEditor').value;
-      const res = await fetch('/api/admin/template', {
-        method: 'POST',
-        headers: adminHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ html })
-      });
-      const data = await res.json();
-      if (!res.ok) appendLog('ERR', data.error || 'Template save failed.');
-      else appendLog('OK', 'index.html আপডেট হয়েছে। পরিবর্তন দেখতে পেজ রিলোড করুন।');
-    });
-
     async function deleteSession(name, event) {
       event.stopPropagation();
       if (!adminPassword) {
-        appendLog('ERR', 'আগে Admin Panel আনলক করুন।');
+        appendLog('ERR', 'Please unlock Admin Panel first.');
         return;
       }
       const res = await fetch(`/api/admin/delete-session/${encodeURIComponent(name)}`, {
@@ -821,7 +767,7 @@
       });
       const data = await res.json();
       if (res.ok) {
-        appendLog('INF', `${name}.session ডিলিট করা হয়েছে।`);
+        appendLog('INF', `Deleted ${name}.session`);
         await loadRealAccounts();
       } else {
         appendLog('ERR', data.error || 'Delete failed.');
@@ -841,7 +787,7 @@
         totalAccountsCount.textContent = data.accounts.length;
 
         if (data.accounts.length === 0) {
-          accountsGrid.innerHTML = '<p style="color:#8b95b0; grid-column: 1/-1;">Admin Panel থেকে .session ফাইল আপলোড করুন।</p>';
+          accountsGrid.innerHTML = '<p style="color:#8b95b0; grid-column: 1/-1;">Upload a .session file from Admin Panel.</p>';
           updateSelectedCount();
           return;
         }
@@ -855,7 +801,7 @@
               <span class="acc-phone">${accName}</span>
               <button type="button" class="btn-action btn-red" onclick="deleteSession('${accName}', event)">Delete</button>
             </div>
-            <span class="badge-valid">✔ DB Session Ready</span>
+            <span class="badge-valid">DB Session Ready</span>
           `;
           card.addEventListener('click', () => {
             card.classList.toggle('selected');
@@ -868,7 +814,7 @@
       } catch (err) {
         connDot.classList.add('offline');
         connText.textContent = 'Disconnected';
-        appendLog('ERR', 'Backend সার্ভারের সাথে সংযোগ পাওয়া যায়নি।');
+        appendLog('ERR', 'Unable to connect to backend server.');
       }
     }
 
@@ -905,7 +851,7 @@
     startBtn.addEventListener('click', async () => {
       const selectedAccounts = Array.from(document.querySelectorAll('.acc-card.selected')).map(c => c.dataset.phone);
       if (selectedAccounts.length === 0) {
-        appendLog('ERR', 'অন্তত ১টি অ্যাকাউন্ট সিলেক্ট করুন।');
+        appendLog('ERR', 'Please select at least one account.');
         return;
       }
 
@@ -966,7 +912,7 @@
       }, 500);
     }
 
-    appendLog('INF', '🚀 Telegram Solutions initialized');
+    appendLog('INF', 'Telegram Solutions initialized');
     if (adminPassword) {
       tryUnlockAdmin(adminPassword);
     }
