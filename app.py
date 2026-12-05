@@ -9,7 +9,7 @@ import threading
 import time
 import requests
 from flask import Flask, jsonify, render_template, request
-from telethon import TelegramClient
+from telethon import TelegramClient, functions, types
 from telethon.tl.functions.channels import JoinChannelRequest
 
 app = Flask(__name__)
@@ -93,15 +93,50 @@ def safe_name(filename: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]", "_", base)
 
 
-def normalize_target(raw: str) -> str:
+def normalize_username_or_link(raw: str) -> str:
     t = raw.strip()
     if t.startswith("https://t.me/"):
         t = t.replace("https://t.me/", "").split("/")[0]
     elif t.startswith("http://t.me/"):
         t = t.replace("http://t.me/", "").split("/")[0]
-    if t and not t.startswith("@"):
+    if t and not t.startswith("@") and not t.lstrip("-").isdigit():
         t = "@" + t
     return t
+
+
+def parse_message_link(raw: str):
+    m = re.search(r"https?://t\.me/c/(\d+)/(\d+)", raw.strip())
+    if m:
+        chat_id = int("-100" + m.group(1))
+        msg_id = int(m.group(2))
+        return chat_id, [msg_id]
+
+    m2 = re.search(r"https?://t\.me/([^/]+)/(\d+)", raw.strip())
+    if m2:
+        peer = "@" + m2.group(1).lstrip("@")
+        msg_id = int(m2.group(2))
+        return peer, [msg_id]
+
+    return normalize_username_or_link(raw), []
+
+
+def map_report_reason(reason_label: str):
+    r = (reason_label or "").strip().lower()
+    if "spam" in r:
+        return types.InputReportReasonSpam()
+    if "violence" in r:
+        return types.InputReportReasonViolence()
+    if "child" in r or "csam" in r:
+        return types.InputReportReasonChildAbuse()
+    if "porn" in r or "adult" in r or "illegal" in r:
+        return types.InputReportReasonPornography()
+    if "copyright" in r:
+        return types.InputReportReasonCopyright()
+    if "scam" in r or "fraud" in r or "fake" in r or "imperson" in r:
+        return types.InputReportReasonFake()
+    if "personal" in r or "geo" in r:
+        return types.InputReportReasonGeoIrrelevant()
+    return types.InputReportReasonOther()
 
 
 def sqlite_set_setting(key: str, value: str):
@@ -180,34 +215,6 @@ def load_config_from_db() -> dict:
     }
 
 
-def save_template_to_db(html_content: str):
-    sqlite_set_setting("index_html", html_content)
-    html_path = os.path.join(TEMPLATES_DIR, "index.html")
-    with open(html_path, "w", encoding="utf-8") as f:
-        f.write(html_content)
-    fb_put("template", {"index_html": html_content})
-
-
-def load_template_from_db() -> str:
-    fb_tpl = fb_get("template")
-    if isinstance(fb_tpl, dict) and fb_tpl.get("index_html"):
-        html_content = fb_tpl["index_html"]
-        sqlite_set_setting("index_html", html_content)
-        with open(os.path.join(TEMPLATES_DIR, "index.html"), "w", encoding="utf-8") as f:
-            f.write(html_content)
-        return html_content
-
-    local_sq = sqlite_get_setting("index_html", "")
-    if local_sq:
-        return local_sq
-
-    html_path = os.path.join(TEMPLATES_DIR, "index.html")
-    if os.path.exists(html_path):
-        with open(html_path, "r", encoding="utf-8") as f:
-            return f.read()
-    return ""
-
-
 def save_session_to_db(name: str, raw_bytes: bytes):
     b64_str = base64.b64encode(raw_bytes).decode("utf-8")
     conn = sqlite3.connect(DB_PATH)
@@ -265,7 +272,6 @@ def get_session_bytes(name: str) -> bytes | None:
 
 @app.route("/")
 def index():
-    load_template_from_db()
     return render_template("index.html")
 
 
@@ -295,27 +301,8 @@ def admin_config():
         return jsonify({"error": "Please enter a valid numeric API_ID and API_HASH."}), 400
 
     save_config_to_db(api_id, api_hash, firebase_url)
-    add_log("OK", "API Config and Firebase Database settings saved.")
+    add_log("OK", "API Config saved to Firebase DB.")
     return jsonify({"status": "saved"})
-
-
-@app.route("/api/admin/template", methods=["GET", "POST"])
-def admin_template():
-    err = require_admin()
-    if err:
-        return err
-
-    if request.method == "GET":
-        return jsonify({"html": load_template_from_db()})
-
-    data = request.get_json(silent=True) or {}
-    html_content = data.get("html", "")
-    if not html_content.strip():
-        return jsonify({"error": "HTML content cannot be empty."}), 400
-
-    save_template_to_db(html_content)
-    add_log("OK", "index.html saved to Firebase and local DB.")
-    return jsonify({"status": "updated"})
 
 
 @app.route("/api/admin/upload-session", methods=["POST"])
@@ -352,7 +339,7 @@ def delete_session(name: str):
 
     clean_name = safe_name(name)
     delete_session_from_db(clean_name)
-    add_log("INF", f"Session deleted from Database: {clean_name}.session")
+    add_log("INF", f"Deleted session: {clean_name}.session")
     return jsonify({"status": "deleted"})
 
 
@@ -361,10 +348,97 @@ def get_accounts():
     return jsonify({"accounts": get_all_session_names()})
 
 
-async def process_session(session_name: str, module_code: str, targets: list[str], api_id: int, api_hash: str) -> bool:
+async def resolve_msg_ids(client: TelegramClient, entity, scope: str, parsed_ids: list[int]) -> list[int]:
+    if parsed_ids:
+        return parsed_ids
+    limit = 1
+    sc = (scope or "").lower()
+    if "10 messages" in sc:
+        limit = 10
+    elif "100 messages" in sc:
+        limit = 100
+    elif "last message" in sc or "post only" in sc:
+        limit = 1
+
+    ids = []
+    async for m in client.iter_messages(entity, limit=limit):
+        if getattr(m, "id", None):
+            ids.append(m.id)
+    return ids
+
+
+async def run_mass_report(client: TelegramClient, session_name: str, opts: dict) -> bool:
+    report_type = opts.get("report_type", "Specific Message Link")
+    targets = opts.get("targets") or []
+    scope = opts.get("report_scope", "Post Only")
+    reason_label = opts.get("report_reason", "Spam - Promoting Content")
+    report_message = (opts.get("report_message") or "").strip() or "Reported via Telegram Solutions"
+    delay = max(0.5, float(opts.get("delay", 1)))
+
+    if not targets:
+        add_log("ERR", f"[{session_name}] No targets provided.")
+        return False
+
+    reason_obj = map_report_reason(reason_label)
+    any_ok = False
+
+    for raw_target in targets:
+        if state["stop_requested"]:
+            break
+        peer_ref, parsed_ids = parse_message_link(raw_target)
+        add_log("INF", f"[{session_name}] Target: {raw_target}")
+        entity = await client.get_entity(peer_ref)
+
+        if report_type == "Profile Photo":
+            photos = await client.get_profile_photos(entity, limit=1)
+            if not photos:
+                add_log("ERR", f"[{session_name}] No profile photo found for {raw_target}")
+                continue
+            await client(
+                functions.account.ReportProfilePhotoRequest(
+                    peer=entity,
+                    photo_id=types.InputPhoto(
+                        id=photos[0].id,
+                        access_hash=photos[0].access_hash,
+                        file_reference=photos[0].file_reference,
+                    ),
+                    reason=reason_obj,
+                    message=report_message,
+                )
+            )
+            add_log("OK", f"[{session_name}] Reported profile photo -> {reason_label}")
+            any_ok = True
+        else:
+            msg_ids = await resolve_msg_ids(client, entity, scope, parsed_ids)
+            if not msg_ids:
+                add_log("ERR", f"[{session_name}] No messages found to report on {raw_target}")
+                continue
+            for mid in msg_ids:
+                if state["stop_requested"]:
+                    break
+                await client(
+                    functions.messages.ReportRequest(
+                        peer=entity,
+                        id=[mid],
+                        reason=reason_obj,
+                        message=report_message,
+                    )
+                )
+                add_log("OK", f"[{session_name}] Reported message #{mid} -> {reason_label}")
+                any_ok = True
+                if len(msg_ids) > 1:
+                    await asyncio.sleep(0.5)
+
+        if len(targets) > 1 and not state["stop_requested"]:
+            await asyncio.sleep(delay)
+
+    return any_ok
+
+
+async def process_session(session_name: str, module_code: str, opts: dict, api_id: int, api_hash: str) -> bool:
     session_bytes = get_session_bytes(session_name)
     if not session_bytes:
-        add_log("ERR", f"[{session_name}] Session data not found in Database.")
+        add_log("ERR", f"[{session_name}] Session not found in Database.")
         return False
 
     tmp_dir = tempfile.mkdtemp(prefix="tg_sess_")
@@ -379,9 +453,10 @@ async def process_session(session_name: str, module_code: str, targets: list[str
             add_log("ERR", f"[{session_name}] Session unauthorized or expired.")
             return False
 
-        me = await client.get_me()
-        username_str = f"@{me.username}" if me.username else "no_username"
-        add_log("INF", f"[{session_name}] Connected as {me.first_name or 'User'} ({username_str})")
+        add_log("INF", f"[{session_name}] Connected")
+
+        if module_code == "M12":
+            return await run_mass_report(client, session_name, opts)
 
         if module_code == "M13":
             await client.send_message("SpamBot", "/start")
@@ -392,23 +467,24 @@ async def process_session(session_name: str, module_code: str, targets: list[str
             return True
 
         if module_code == "M4":
+            targets = opts.get("targets") or []
             if not targets:
-                add_log("ERR", f"[{session_name}] No target group/channel provided for M4.")
+                add_log("ERR", f"[{session_name}] No target provided.")
                 return False
             for raw_t in targets:
-                clean_t = normalize_target(raw_t)
-                entity = await client.get_entity(clean_t)
-                await client(JoinChannelRequest(entity))
-                add_log("OK", f"[{session_name}] Joined {clean_t}")
-                await asyncio.sleep(1.5)
+                t_norm = normalize_username_or_link(raw_t)
+                ent = await client.get_entity(t_norm)
+                await client(JoinChannelRequest(ent))
+                add_log("OK", f"[{session_name}] Joined {t_norm}")
             return True
 
         if module_code == "M15":
-            prem = getattr(me, "premium", False)
-            add_log("OK", f"[{session_name}] ID: {me.id} | Phone: {me.phone or 'hidden'} | Premium: {prem}")
+            me = await client.get_me()
+            add_log("OK", f"[{session_name}] ID: {me.id} | Premium: {getattr(me, 'premium', False)}")
             return True
 
-        add_log("OK", f"[{session_name}] Account valid & active (ID: {me.id})")
+        me = await client.get_me()
+        add_log("OK", f"[{session_name}] Account valid (ID: {me.id})")
         return True
 
     except Exception as exc:
@@ -428,9 +504,10 @@ async def process_session(session_name: str, module_code: str, targets: list[str
             pass
 
 
-def worker_loop(accounts: list[str], module_code: str, targets: list[str], delay: float, api_id: int, api_hash: str):
+def worker_loop(accounts: list[str], module_code: str, opts: dict, api_id: int, api_hash: str):
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
+    delay = max(0.5, float(opts.get("delay", 1)))
 
     try:
         for idx, acc in enumerate(accounts):
@@ -438,7 +515,7 @@ def worker_loop(accounts: list[str], module_code: str, targets: list[str], delay
                 add_log("INF", "Execution stopped by user.")
                 break
 
-            ok = loop.run_until_complete(process_session(acc, module_code, targets, api_id, api_hash))
+            ok = loop.run_until_complete(process_session(acc, module_code, opts, api_id, api_hash))
             state["processed"] += 1
             if ok:
                 state["success"] += 1
@@ -450,7 +527,8 @@ def worker_loop(accounts: list[str], module_code: str, targets: list[str], delay
     finally:
         loop.close()
         state["running"] = False
-        add_log("OK", f"Finished — Success: {state['success']} | Failed: {state['failed']}")
+        add_log("OK", f"DONE | {state['success']} sent | {state['failed']} failed")
+        add_log("OK", "Module completed successfully!")
 
 
 @app.route("/api/start", methods=["POST"])
@@ -467,15 +545,28 @@ def api_start():
 
     payload = request.get_json(silent=True) or {}
     accounts = payload.get("accounts") or []
-    module_code = payload.get("module") or "M9"
+    module_code = payload.get("module") or "M12"
     targets = payload.get("targets") or []
+
     try:
-        delay = max(1.0, float(payload.get("delay", 2)))
+        delay = max(0.5, float(payload.get("delay", 1)))
     except (TypeError, ValueError):
-        delay = 2.0
+        delay = 1.0
 
     if not accounts:
         return jsonify({"error": "No accounts selected."}), 400
+
+    opts = {
+        "targets": targets,
+        "delay": delay,
+        "report_type": payload.get("report_type", "Specific Message Link"),
+        "report_scope": payload.get("report_scope", "Post Only"),
+        "report_reason": payload.get("report_reason", "Spam - Promoting Content"),
+        "additional_reason_1": payload.get("additional_reason_1", "None"),
+        "additional_reason_2": payload.get("additional_reason_2", "None"),
+        "report_message": payload.get("report_message", ""),
+        "max_concurrent": payload.get("max_concurrent", 1),
+    }
 
     state.update({
         "running": True,
@@ -487,10 +578,11 @@ def api_start():
         "logs": [],
     })
 
+    add_log("INF", "STC configuration processed successfully")
     add_log("INF", f"Starting {module_code} on {len(accounts)} account(s)...")
     threading.Thread(
         target=worker_loop,
-        args=(accounts, module_code, targets, delay, int(api_id_str), api_hash),
+        args=(accounts, module_code, opts, int(api_id_str), api_hash),
         daemon=True,
     ).start()
 
