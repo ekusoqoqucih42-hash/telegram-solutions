@@ -4,7 +4,7 @@ import random
 import re
 import threading
 import time
-from flask import Flask, jsonify, redirect, render_template_string, request, url_for
+from flask import Flask, jsonify, redirect, render_template_string, url_for, request
 import requests
 from telethon import TelegramClient
 from telethon.errors import FloodWaitError
@@ -34,18 +34,18 @@ STATE = {
 STATE_LOCK = threading.Lock()
 
 REASON_OPTIONS = [
-    ("dont_like", "I don't like it"),
-    ("child_abuse", "Child abuse"),
-    ("violence", "Violence"),
-    ("illegal_weapons", "Illegal goods - Weapons"),
-    ("illegal_drugs", "Illegal goods - Drugs"),
-    ("fake_docs", "Illegal goods - Fake Documents"),
-    ("counterfeit_money", "Illegal goods - Counterfeit money"),
-    ("illegal_other", "Illegal goods - Other"),
-    ("adult_csam", "Illegal adult content - Child abuse"),
-    ("non_consensual", "Illegal adult content - Non-consensual sexual imagery"),
-    ("spam", "Spam"),
-    ("scam", "Scam / Fake account"),
+    ("dont_like", "Мне это не нравится"),
+    ("child_abuse", "Жестокое обращение с детьми"),
+    ("violence", "Насилие"),
+    ("illegal_weapons", "Нелегальные товары — Оружие"),
+    ("illegal_drugs", "Нелегальные товары — Наркотики"),
+    ("fake_docs", "Нелегальные товары — Поддельные документы"),
+    ("counterfeit_money", "Нелегальные товары — Фальшивые деньги"),
+    ("illegal_other", "Нелегальные товары — Другое"),
+    ("adult_csam", "Неприемлемый контент для взрослых — Дети"),
+    ("non_consensual", "Контент для взрослых без согласия"),
+    ("spam", "Спам"),
+    ("scam", "Мошенничество / Фейковый аккаунт"),
 ]
 
 
@@ -176,19 +176,19 @@ async def execute_report_for_account(session_str: str, idx: int, api_id: int, ap
     try:
         await client.connect()
         if not await client.is_user_authorized():
-            add_log(f"Account #{idx}: session not authorized", persist=True)
+            add_log(f"Аккаунт #{idx}: сессия не авторизована", persist=True)
             with STATE_LOCK:
                 STATE["stats"]["failed"] += 1
             return
 
         me = await client.get_me()
         ident_label = getattr(me, "username", None) or me.id
-        add_log(f"Account #{idx} ({ident_label}): connected", persist=True)
+        add_log(f"Аккаунт #{idx} ({ident_label}): подключен", persist=True)
 
         if payload.get("mode") == "check_sessions":
             with STATE_LOCK:
                 STATE["stats"]["sent"] += 1
-            add_log(f"Account #{idx}: VALID session (id={me.id})", persist=True)
+            add_log(f"Аккаунт #{idx}: сессия действительна (id={me.id})", persist=True)
             return
 
         raw_links = [line.strip() for line in (payload.get("links") or "").splitlines() if line.strip()]
@@ -237,22 +237,22 @@ async def execute_report_for_account(session_str: str, idx: int, api_id: int, ap
                     )
                 with STATE_LOCK:
                     STATE["stats"]["sent"] += 1
-                add_log(f"Account #{idx}: reported {peer} (msgs={msg_ids or 'peer'})", persist=True)
+                add_log(f"Аккаунт #{idx}: жалоба отправлена на {peer} (сообщения={msg_ids or 'профиль/чат'})", persist=True)
             except FloodWaitError as fw:
                 if fw.seconds > max_flood_wait:
                     with STATE_LOCK:
                         STATE["stats"]["skipped_flood"] += 1
                     add_log(
-                        f"Account #{idx}: FloodWait {fw.seconds}s > max ({max_flood_wait}s), stopping",
+                        f"Аккаунт #{idx}: FloodWait {fw.seconds}с > лимита ({max_flood_wait}с), остановка",
                         persist=True,
                     )
                     break
-                add_log(f"Account #{idx}: FloodWait {fw.seconds}s, sleeping...", persist=True)
+                add_log(f"Аккаунт #{idx}: FloodWait {fw.seconds}с, ожидание...", persist=True)
                 await asyncio.sleep(fw.seconds + 1)
             except Exception as exc:
                 with STATE_LOCK:
                     STATE["stats"]["failed"] += 1
-                add_log(f"Account #{idx}: report error on {peer} -> {exc}", persist=True)
+                add_log(f"Аккаунт #{idx}: ошибка жалобы на {peer} -> {exc}", persist=True)
 
             if delay_max > 0:
                 await asyncio.sleep(random.uniform(delay_min, delay_max))
@@ -260,11 +260,11 @@ async def execute_report_for_account(session_str: str, idx: int, api_id: int, ap
     except FloodWaitError as fw:
         with STATE_LOCK:
             STATE["stats"]["skipped_flood"] += 1
-        add_log(f"Account #{idx}: FloodWait {fw.seconds}s", persist=True)
+        add_log(f"Аккаунт #{idx}: FloodWait {fw.seconds}с", persist=True)
     except Exception as exc:
         with STATE_LOCK:
             STATE["stats"]["failed"] += 1
-        add_log(f"Account #{idx}: error -> {exc}", persist=True)
+        add_log(f"Аккаунт #{idx}: ошибка -> {exc}", persist=True)
     finally:
         await client.disconnect()
 
@@ -274,13 +274,13 @@ def run_batch_job(payload: dict):
         api_id_raw = os.environ.get("TG_API_ID", "").strip()
         api_hash = os.environ.get("TG_API_HASH", "").strip()
         if not api_id_raw.isdigit() or not api_hash:
-            add_log("Error: TG_API_ID or TG_API_HASH missing in Environment Variables", persist=True)
+            add_log("Ошибка: не заданы TG_API_ID или TG_API_HASH в переменных окружения", persist=True)
             return
 
         api_id = int(api_id_raw)
         sessions = get_sessions_list(payload)
         if not sessions:
-            add_log("Error: No session string found in form, Firebase, or Environment", persist=True)
+            add_log("Ошибка: не найдены строки сессий в форме, Firebase или окружении", persist=True)
             return
 
         threads = max(1, min(5, int(payload.get("threads", 1) or 1)))
@@ -307,7 +307,7 @@ def run_batch_job(payload: dict):
             STATE["stats"] = {"sent": 0, "failed": 0, "skipped_flood": 0}
         db_put("config", clean_config)
 
-        add_log(f"Starting task on {len(sessions)} account(s), threads={threads}", persist=True)
+        add_log(f"Запуск задачи на аккаунтах: {len(sessions)}, потоков: {threads}", persist=True)
 
         async def runner():
             sem = asyncio.Semaphore(threads)
@@ -325,7 +325,7 @@ def run_batch_job(payload: dict):
             await asyncio.gather(*tasks)
 
         asyncio.run(runner())
-        add_log("Task finished.", persist=True)
+        add_log("Задача завершена.", persist=True)
     finally:
         with STATE_LOCK:
             STATE["running"] = False
@@ -338,10 +338,10 @@ load_initial_from_db()
 
 DASHBOARD_HTML = """
 <!doctype html>
-<html>
+<html lang="ru">
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Telegram Reporter — Control Panel</title>
+  <title>Telegram Репортер — Панель управления</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -415,12 +415,12 @@ DASHBOARD_HTML = """
 <body>
   <div class="topbar">
     <div class="topbar-left">
-      <span>[777] - Telegram Reporter</span>
-      <span class="badge">DB: Firebase</span>
-      <span id="jobBadge" class="badge">{{ "RUNNING" if running else "IDLE" }}</span>
+      <span>[777] - Telegram Репортер</span>
+      <span class="badge">БД: Firebase</span>
+      <span id="jobBadge" class="badge">{{ "РАБОТАЕТ" if running else "ОЖИДАНИЕ" }}</span>
     </div>
     <div class="topbar-right">
-      <span>Direct Access</span>
+      <span>Прямой доступ</span>
     </div>
   </div>
 
@@ -428,8 +428,8 @@ DASHBOARD_HTML = """
     <main class="left-pane">
       <div class="panel">
         <div class="panel-title">
-          <span>Reasons</span>
-          <button type="button" class="btn-mini" onclick="toggleAllReasons()">Select / Unselect All</button>
+          <span>Причины жалобы</span>
+          <button type="button" class="btn-mini" onclick="toggleAllReasons()">Выбрать / Снять все</button>
         </div>
         <div class="reason-list">
           {% set selected_reasons = cfg.get("reasons", []) %}
@@ -443,105 +443,105 @@ DASHBOARD_HTML = """
       </div>
 
       <div class="panel">
-        <div class="panel-title"><span>Message (optional, max 100 chars, supports spintax)</span></div>
-        <input id="message" type="text" maxlength="100" value="{{ cfg.get('message', '') }}" placeholder="{Spamming|Fake channel|Scam activity}">
+        <div class="panel-title"><span>Текст жалобы (необязательно, до 100 символов, спинтакс)</span></div>
+        <input id="message" type="text" maxlength="100" value="{{ cfg.get('message', '') }}" placeholder="{Спам|Фейковый канал|Мошенничество}">
       </div>
 
       <div class="panel">
-        <div class="panel-title"><span>When no post/message link is given</span></div>
+        <div class="panel-title"><span>Если ссылка на конкретный пост/сообщение не указана</span></div>
         <div class="grid-2">
           <div>
-            <span class="sub-lbl">Selection mode</span>
+            <span class="sub-lbl">Режим выбора</span>
             <select id="msg_mode">
-              <option value="last" {% if cfg.get("msg_mode", "last") == "last" %}selected{% endif %}>Last message</option>
-              <option value="recent" {% if cfg.get("msg_mode") == "recent" %}selected{% endif %}>Recent N messages</option>
+              <option value="last" {% if cfg.get("msg_mode", "last") == "last" %}selected{% endif %}>Последнее сообщение</option>
+              <option value="recent" {% if cfg.get("msg_mode") == "recent" %}selected{% endif %}>Последние N сообщений</option>
             </select>
           </div>
           <div>
-            <span class="sub-lbl">Max recent messages (N)</span>
+            <span class="sub-lbl">Макс. последних сообщений (N)</span>
             <input id="recent_count" type="number" min="1" max="100" value="{{ cfg.get('recent_count', 20) }}">
           </div>
         </div>
       </div>
 
       <div class="panel">
-        <div class="panel-title"><span>Saved Sessions (Firebase)</span></div>
-        <textarea id="sessions" rows="4" placeholder="Paste Telethon session string(s), one per line">{{ saved_sessions_text }}</textarea>
+        <div class="panel-title"><span>Сохраненные сессии (Firebase)</span></div>
+        <textarea id="sessions" rows="4" placeholder="Вставьте StringSession Telethon, по одной на строку">{{ saved_sessions_text }}</textarea>
         <div class="control-row">
-          <button type="button" class="btn-go" onclick="saveSessions()">Save Sessions</button>
-          <button type="button" class="btn-mini" onclick="startJob('check_sessions')">Check Sessions</button>
+          <button type="button" class="btn-go" onclick="saveSessions()">Сохранить сессии</button>
+          <button type="button" class="btn-mini" onclick="startJob('check_sessions')">Проверить сессии</button>
         </div>
-        <div class="hint" id="saveStatus" style="margin-top:6px;">Saved sessions in Firebase: {{ saved_session_count }}</div>
+        <div class="hint" id="saveStatus" style="margin-top:6px;">Сохранено сессий в Firebase: {{ saved_session_count }}</div>
       </div>
 
       <div class="panel">
-        <div class="panel-title"><span>Delay & FloodWait Control</span></div>
+        <div class="panel-title"><span>Задержки и FloodWait</span></div>
         <div class="grid-2">
           <div>
-            <span class="sub-lbl">Delay min (sec)</span>
+            <span class="sub-lbl">Мин. задержка (сек)</span>
             <input id="delay_min" type="number" step="0.5" value="{{ cfg.get('delay_min', 1) }}">
           </div>
           <div>
-            <span class="sub-lbl">Delay max (sec)</span>
+            <span class="sub-lbl">Макс. задержка (сек)</span>
             <input id="delay_max" type="number" step="0.5" value="{{ cfg.get('delay_max', 10) }}">
           </div>
         </div>
         <div class="grid-2">
           <div>
-            <span class="sub-lbl">Max FloodWait (sec)</span>
+            <span class="sub-lbl">Макс. FloodWait (сек)</span>
             <input id="max_flood_wait" type="number" value="{{ cfg.get('max_flood_wait', 500) }}">
           </div>
           <div>
-            <span class="sub-lbl">Threads (1-5)</span>
+            <span class="sub-lbl">Потоки (1-5)</span>
             <input id="threads" type="number" min="1" max="5" value="{{ cfg.get('threads', 1) }}">
           </div>
         </div>
         <div class="grid-2">
           <div>
-            <span class="sub-lbl">Account start delay min (s)</span>
+            <span class="sub-lbl">Старт аккаунта мин. (сек)</span>
             <input id="start_delay_min" type="number" step="0.5" value="{{ cfg.get('start_delay_min', 0.5) }}">
           </div>
           <div>
-            <span class="sub-lbl">Account start delay max (s)</span>
+            <span class="sub-lbl">Старт аккаунта макс. (сек)</span>
             <input id="start_delay_max" type="number" step="0.5" value="{{ cfg.get('start_delay_max', 2) }}">
           </div>
         </div>
         <div class="control-row">
-          <button type="button" class="btn-go" onclick="startJob('report')">Start Task</button>
-          <button type="button" class="btn-halt" onclick="stopJob()">Stop Task</button>
+          <button type="button" class="btn-go" onclick="startJob('report')">Запустить задачу</button>
+          <button type="button" class="btn-halt" onclick="stopJob()">Остановить</button>
         </div>
       </div>
     </main>
 
     <section class="right-pane">
       <div class="panel" style="margin-bottom:0;">
-        <div class="panel-title"><span>Target Links</span></div>
+        <div class="panel-title"><span>Целевые ссылки</span></div>
         <textarea id="links" rows="4" placeholder="https://t.me/channel_name/123&#10;https://t.me/c/1234567890/12&#10;https://t.me/username">{{ cfg.get("links", "") }}</textarea>
       </div>
 
       <div class="stats-bar">
         <div class="stat-cell">
           <div class="stat-num" id="stSent">{{ stats.sent }}</div>
-          <div class="stat-lbl">Sent</div>
+          <div class="stat-lbl">Отправлено</div>
         </div>
         <div class="stat-cell">
           <div class="stat-num" id="stFail" style="color:#f87171;">{{ stats.failed }}</div>
-          <div class="stat-lbl">Failed</div>
+          <div class="stat-lbl">Ошибки</div>
         </div>
         <div class="stat-cell">
           <div class="stat-num" id="stFlood" style="color:#fbbf24;">{{ stats.skipped_flood }}</div>
-          <div class="stat-lbl">FloodSkipped</div>
+          <div class="stat-lbl">Пропуск Flood</div>
         </div>
         <div class="stat-cell">
           <div class="stat-num" id="stSessions" style="color:#38bdf8;">{{ saved_session_count }}</div>
-          <div class="stat-lbl">Sessions</div>
+          <div class="stat-lbl">Сессии</div>
         </div>
       </div>
 
       <div class="panel" style="flex:1; display:flex; flex-direction:column; margin-bottom:0;">
         <div class="panel-title">
-          <span>Program Actions & Logs</span>
-          <button type="button" class="btn-mini" onclick="clearLogs()">Clear</button>
+          <span>Действия и логи</span>
+          <button type="button" class="btn-mini" onclick="clearLogs()">Очистить</button>
         </div>
         <pre id="logs"></pre>
       </div>
@@ -564,8 +564,8 @@ async function saveSessions() {
   });
   const data = await res.json();
   document.getElementById('saveStatus').textContent = data.ok
-    ? 'Saved ' + data.count + ' session(s) to Firebase.'
-    : 'Failed to save sessions.';
+    ? 'Сохранено сессий в Firebase: ' + data.count
+    : 'Не удалось сохранить сессии.';
   document.getElementById('stSessions').textContent = data.count || 0;
   pollStatus();
 }
@@ -604,7 +604,7 @@ async function clearLogs() {
 async function pollStatus() {
   const res = await fetch('/api/status');
   const data = await res.json();
-  document.getElementById('jobBadge').textContent = data.running ? 'RUNNING' : 'IDLE';
+  document.getElementById('jobBadge').textContent = data.running ? 'РАБОТАЕТ' : 'ОЖИДАНИЕ';
   document.getElementById('stSent').textContent = data.stats.sent;
   document.getElementById('stFail').textContent = data.stats.failed;
   document.getElementById('stFlood').textContent = data.stats.skipped_flood;
@@ -663,7 +663,7 @@ def api_save_sessions():
     ok = db_put("sessions", sessions)
     with STATE_LOCK:
         STATE["saved_sessions"] = sessions
-    add_log(f"Saved {len(sessions)} session(s) to Firebase", persist=True)
+    add_log(f"Сохранено сессий в Firebase: {len(sessions)}", persist=True)
     return jsonify({"ok": ok, "count": len(sessions)})
 
 
@@ -681,7 +681,7 @@ def api_start():
 def api_stop():
     with STATE_LOCK:
         STATE["stop_requested"] = True
-    add_log("Stop requested...", persist=True)
+    add_log("Запрошена остановка...", persist=True)
     return jsonify({"ok": True})
 
 
