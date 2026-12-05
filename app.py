@@ -1,10 +1,13 @@
 import asyncio
+import hashlib
+import hmac
 import os
 import random
 import re
 import threading
 import time
-from flask import Flask, jsonify, render_template_string, request
+from functools import wraps
+from flask import Flask, jsonify, make_response, redirect, render_template_string, request, url_for
 import requests
 from telethon import TelegramClient
 from telethon.errors import FloodWaitError
@@ -23,6 +26,10 @@ FIREBASE_DB_URL = (
 )
 FIREBASE_ROOT = "solutions_dashboard"
 
+DASH_USER = os.environ.get("DASH_USER", "admin").strip()
+DASH_PASS = os.environ.get("DASH_PASS", "1234").strip()
+AUTH_SECRET = os.environ.get("AUTH_SECRET", "tg-solutions-secret-key-2026").encode("utf-8")
+
 STATE = {
     "running": False,
     "stop_requested": False,
@@ -30,19 +37,67 @@ STATE = {
     "stats": {"sent": 0, "failed": 0, "skipped_flood": 0},
     "saved_sessions": [],
     "last_config": {},
+    "active_tab": "reporter",
 }
 STATE_LOCK = threading.Lock()
 
 REASON_OPTIONS = [
-    ("spam", "Spam"),
+    ("dont_like", "I don't like it"),
+    ("child_abuse", "Child abuse"),
     ("violence", "Violence"),
-    ("pornography", "Pornography"),
-    ("child_abuse", "Child Abuse"),
-    ("copyright", "Copyright"),
-    ("fake_account", "Fake Account / Scam"),
-    ("illegal_goods", "Illegal Goods"),
-    ("other", "Other"),
+    ("illegal_weapons", "Illegal goods - Weapons"),
+    ("illegal_drugs", "Illegal goods - Drugs"),
+    ("fake_docs", "Illegal goods - Fake Documents"),
+    ("counterfeit_money", "Illegal goods - Counterfeit money"),
+    ("illegal_other", "Illegal goods - Other"),
+    ("adult_csam", "Illegal adult content - Child abuse"),
+    ("non_consensual", "Illegal adult content - Non-consensual sexual imagery"),
+    ("spam", "Spam"),
+    ("scam", "Scam / Fake account"),
 ]
+
+
+def make_auth_token(username: str) -> str:
+    payload = f"{username}:{int(time.time()) + 86400 * 7}"
+    sig = hmac.new(AUTH_SECRET, payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{payload}:{sig}"
+
+
+def verify_auth_token(token: str) -> bool:
+    if not token or token.count(":") != 2:
+        return False
+    user, exp_str, sig = token.split(":", 2)
+    if user != DASH_USER or not exp_str.isdigit():
+        return False
+    if int(exp_str) < int(time.time()):
+        return False
+    expected = hmac.new(AUTH_SECRET, f"{user}:{exp_str}".encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(sig, expected)
+
+
+def is_authenticated() -> bool:
+    token = request.cookies.get("tg_dash_auth", "")
+    return verify_auth_token(token)
+
+
+def login_required_page(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not is_authenticated():
+            return redirect(url_for("login_page"))
+        return fn(*args, **kwargs)
+
+    return wrapper
+
+
+def login_required_api(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not is_authenticated():
+            return jsonify({"ok": False, "error": "Unauthorized"}), 401
+        return fn(*args, **kwargs)
+
+    return wrapper
 
 
 def db_url(path: str) -> str:
@@ -303,9 +358,9 @@ def run_batch_job(payload: dict):
         message_text = (payload.get("message") or "")[:100]
         msg_mode = payload.get("msg_mode", "last")
         recent_count = int(payload.get("recent_count", 20) or 20)
-        delay_min = float(payload.get("delay_min", 2) or 0)
-        delay_max = float(payload.get("delay_max", 5) or delay_min)
-        max_flood_wait = int(payload.get("max_flood_wait", 120) or 120)
+        delay_min = float(payload.get("delay_min", 1) or 0)
+        delay_max = float(payload.get("delay_max", 10) or delay_min)
+        max_flood_wait = int(payload.get("max_flood_wait", 500) or 500)
         threads = max(1, min(5, int(payload.get("threads", 1) or 1)))
         start_delay_min = float(payload.get("start_delay_min", 1) or 0)
         start_delay_max = float(payload.get("start_delay_max", 3) or start_delay_min)
@@ -372,120 +427,332 @@ def run_batch_job(payload: dict):
 load_initial_from_db()
 
 
-HTML_PAGE = """
+LOGIN_HTML = """
 <!doctype html>
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Telegram Service Dashboard</title>
+  <title>Login — Telegram Expert Panel</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 16px; }
-    .card { max-width: 720px; margin: 0 auto; background: #1e293b; padding: 18px; border-radius: 12px; }
-    h2 { margin-top: 0; }
-    .status-box { background: #0f172a; padding: 12px; border-radius: 8px; margin-bottom: 14px; font-size: 14px; line-height: 1.6; }
-    label { display: block; margin: 10px 0 4px; font-weight: bold; font-size: 13px; }
-    textarea, input, select { width: 100%; box-sizing: border-box; padding: 8px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .reasons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #0f172a; padding: 10px; border-radius: 8px; }
-    .reasons label { margin: 0; font-weight: normal; }
-    .btns { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-    button { padding: 10px 14px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
-    .btn-start { background: #16a34a; color: white; }
-    .btn-stop { background: #dc2626; color: white; }
-    .btn-save { background: #2563eb; color: white; }
-    .btn-clear { background: #475569; color: white; }
-    .hint { font-size: 12px; color: #94a3b8; margin-top: 4px; }
-    pre { background: #020617; color: #86efac; padding: 12px; border-radius: 8px; height: 220px; overflow-y: auto; font-size: 12px; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at top, #0d2b26, #071212 70%);
+      font-family: 'Segoe UI', Arial, sans-serif; color: #e2f1ee; padding: 16px;
+    }
+    .login-box {
+      width: 100%; max-width: 390px; background: #0b1b1a; border: 1px solid #163a35;
+      border-radius: 10px; padding: 26px 24px; box-shadow: 0 12px 35px rgba(0,0,0,0.55);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #10b981; box-shadow: 0 0 10px #10b981; }
+    .brand h2 { margin: 0; font-size: 18px; font-weight: 600; color: #ecfdf5; }
+    .sub { font-size: 12px; color: #7ca39c; margin-bottom: 18px; }
+    label { display: block; font-size: 12px; color: #9ec2bb; margin-bottom: 6px; }
+    input {
+      width: 100%; padding: 10px 12px; border-radius: 6px; border: 1px solid #1b4640;
+      background: #071212; color: #f0fdfa; font-size: 14px; margin-bottom: 14px; outline: none;
+    }
+    input:focus { border-color: #10b981; }
+    button {
+      width: 100%; padding: 11px; border: none; border-radius: 6px;
+      background: #059669; color: #ffffff; font-weight: 600; font-size: 14px; cursor: pointer;
+    }
+    button:hover { background: #10b981; }
+    .err {
+      background: rgba(220, 38, 38, 0.16); border: 1px solid rgba(248, 113, 113, 0.4);
+      color: #fca5a5; padding: 9px 12px; border-radius: 6px; font-size: 12px; margin-bottom: 14px;
+    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h2>Telegram Service Dashboard</h2>
-    <div class="status-box">
-      Service Status: <strong style="color:#22c55e;">RUNNING</strong> | Job: <strong id="jobState">{{ "RUNNING" if running else "IDLE" }}</strong> | DB: <strong style="color:#38bdf8;">Firebase</strong><br>
-      TG_API_ID: <strong>{{ "SET" if has_api_id else "MISSING" }}</strong> |
-      TG_API_HASH: <strong>{{ "SET" if has_api_hash else "MISSING" }}</strong> |
-      TG_SESSION: <strong>{{ "SET (" ~ saved_session_count ~ ")" if saved_session_count > 0 or has_env_session else "NOT SET" }}</strong><br>
-      Sent: <span id="stSent">{{ stats.sent }}</span> | Failed: <span id="stFail">{{ stats.failed }}</span> | FloodSkipped: <span id="stFlood">{{ stats.skipped_flood }}</span>
+  <form class="login-box" method="post" action="/login">
+    <div class="brand">
+      <span class="dot"></span>
+      <h2>Telegram Expert — Sign In</h2>
+    </div>
+    <div class="sub">Enter your panel credentials to access the control dashboard.</div>
+    {% if error %}
+      <div class="err">{{ error }}</div>
+    {% endif %}
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" required autocomplete="username" placeholder="Username">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Password">
+    <button type="submit">Sign In</button>
+  </form>
+</body>
+</html>
+"""
+
+
+DASHBOARD_HTML = """
+<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Telegram Expert — Reporter</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #071212; color: #d8ece8;
+      font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px;
+    }
+    .topbar {
+      height: 44px; background: #091817; border-bottom: 1px solid #13312d;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 14px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; font-weight: 600; color: #ecfdf5; }
+    .badge {
+      background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #34d399; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #8cb3ac; }
+    .btn-logout {
+      background: #132a27; color: #cbd5e1; border: 1px solid #224944;
+      padding: 4px 10px; border-radius: 5px; text-decoration: none; font-size: 12px;
+    }
+    .layout { display: grid; grid-template-columns: 210px 1fr 1.15fr; min-height: calc(100vh - 44px); }
+    .sidebar {
+      background: #081515; border-right: 1px solid #13312d; padding: 10px 8px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .nav-title { font-size: 10px; letter-spacing: 0.08em; color: #5f8780; padding: 6px 8px 2px; text-transform: uppercase; }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent; color: #9ec2bb;
+      border: 1px solid transparent; border-radius: 6px; padding: 8px 10px; cursor: pointer; font-size: 12px;
+    }
+    .nav-btn:hover { background: #0d2220; color: #ecfdf5; }
+    .nav-btn.active { background: #0e2a27; color: #34d399; border-color: #164e46; font-weight: 600; }
+
+    .center-pane { padding: 12px; border-right: 1px solid #13312d; overflow-y: auto; }
+    .right-pane { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .panel {
+      background: #0a1b1a; border: 1px solid #143632; border-radius: 7px; padding: 10px; margin-bottom: 10px;
+    }
+    .panel-title { font-size: 12px; font-weight: 600; color: #a7f3d0; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .reason-list {
+      max-height: 175px; overflow-y: auto; background: #061111; border: 1px solid #122d29;
+      border-radius: 5px; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .reason-item { display: flex; align-items: center; gap: 7px; color: #cfe7e2; font-size: 12px; cursor: pointer; }
+    .reason-item input { accent-color: #10b981; margin: 0; }
+
+    textarea, input[type="text"], input[type="number"], select {
+      width: 100%; background: #061111; color: #ecfdf5; border: 1px solid #173e39;
+      border-radius: 5px; padding: 7px 9px; font-size: 12px; outline: none;
+    }
+    textarea:focus, input:focus, select:focus { border-color: #10b981; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .sub-lbl { font-size: 11px; color: #8cb3ac; margin-bottom: 4px; display: block; }
+
+    .control-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .btn-go {
+      background: #059669; color: #fff; border: none; border-radius: 5px;
+      padding: 8px 12px; font-weight: 600; cursor: pointer; font-size: 12px;
+    }
+    .btn-go:hover { background: #10b981; }
+    .btn-halt {
+      background: #7f1d1d; color: #fecaca; border: 1px solid #b91c1c; border-radius: 5px;
+      padding: 8px 12px; font-weight: 600; cursor: pointer; font-size: 12px;
+    }
+    .btn-halt:hover { background: #991b1b; }
+    .btn-mini {
+      background: #0f2c29; color: #a7f3d0; border: 1px solid #1b4d46;
+      border-radius: 4px; padding: 3px 8px; font-size: 11px; cursor: pointer;
+    }
+
+    .stats-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      background: #061111; border: 1px solid #122d29; border-radius: 6px; padding: 8px;
+    }
+    .stat-cell { text-align: center; }
+    .stat-num { font-size: 15px; font-weight: 700; color: #34d399; }
+    .stat-lbl { font-size: 10px; color: #7ca39c; }
+
+    pre#logs {
+      flex: 1; min-height: 250px; max-height: 440px; margin: 0;
+      background: #050e0e; border: 1px solid #13312d; border-radius: 6px;
+      padding: 10px; color: #6ee7b7; font-size: 11px; overflow-y: auto; line-height: 1.45;
+    }
+    .hint { font-size: 11px; color: #789e97; line-height: 1.4; margin-top: 6px; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid #13312d; }
+      .nav-btn { width: auto; }
+      .center-pane { border-right: none; border-bottom: 1px solid #13312d; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <span>Telegram Expert</span>
+      <span class="badge">DB: Firebase</span>
+      <span id="jobBadge" class="badge">{{ "RUNNING" if running else "IDLE" }}</span>
+    </div>
+    <div class="topbar-right">
+      <span>User: <strong>{{ username }}</strong></span>
+      <a class="btn-logout" href="/logout">Logout</a>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="sidebar">
+      <div class="nav-title">Special Modules</div>
+      <button class="nav-btn active" onclick="switchTab('reporter', this)">Reporter</button>
+      <button class="nav-btn" onclick="switchTab('accounts', this)">Accounts & Sessions</button>
+      <button class="nav-btn" onclick="switchTab('envinfo', this)">API & Status</button>
     </div>
 
-    <label>Links (one per line: user, channel, chat, or message link)</label>
-    <textarea id="links" rows="3" placeholder="https://t.me/channel_name/123&#10;https://t.me/username">{{ cfg.get("links", "") }}</textarea>
+    <div class="center-pane">
+      <div id="tab-reporter">
+        <div class="panel">
+          <div class="panel-title">
+            <span>Reasons</span>
+            <button type="button" class="btn-mini" onclick="toggleAllReasons()">Select / Unselect All</button>
+          </div>
+          <div class="reason-list">
+            {% set selected_reasons = cfg.get("reasons", []) %}
+            {% for key, title in reasons %}
+              <label class="reason-item">
+                <input type="checkbox" class="reason-cb" value="{{ key }}" {% if key in selected_reasons %}checked{% endif %}>
+                <span>{{ title }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
 
-    <label>Reasons <button type="button" onclick="toggleAllReasons()" style="padding:2px 8px;font-size:11px;margin-left:6px;">Select All</button></label>
-    <div class="reasons">
-      {% set selected_reasons = cfg.get("reasons", []) %}
-      {% for key, title in reasons %}
-        <label><input type="checkbox" class="reason-cb" value="{{ key }}" {% if key in selected_reasons %}checked{% endif %}> {{ title }}</label>
-      {% endfor %}
+        <div class="panel">
+          <div class="panel-title"><span>Message (optional, max 100 chars, supports spintax)</span></div>
+          <input id="message" type="text" maxlength="100" value="{{ cfg.get('message', '') }}" placeholder="{Spamming|Fake channel|Scam activity}">
+        </div>
+
+        <div class="panel">
+          <div class="panel-title"><span>When no post/message link is given</span></div>
+          <div class="grid-2" style="margin-top:0;">
+            <div>
+              <span class="sub-lbl">Selection mode</span>
+              <select id="msg_mode">
+                <option value="last" {% if cfg.get("msg_mode", "last") == "last" %}selected{% endif %}>Last message</option>
+                <option value="recent" {% if cfg.get("msg_mode") == "recent" %}selected{% endif %}>Recent N messages</option>
+              </select>
+            </div>
+            <div>
+              <span class="sub-lbl">Max recent messages (N)</span>
+              <input id="recent_count" type="number" min="1" max="100" value="{{ cfg.get('recent_count', 20) }}">
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title"><span>Delay & FloodWait Control</span></div>
+          <div class="grid-2" style="margin-top:0;">
+            <div>
+              <span class="sub-lbl">Delay min (sec)</span>
+              <input id="delay_min" type="number" step="0.5" value="{{ cfg.get('delay_min', 1) }}">
+            </div>
+            <div>
+              <span class="sub-lbl">Delay max (sec)</span>
+              <input id="delay_max" type="number" step="0.5" value="{{ cfg.get('delay_max', 10) }}">
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <span class="sub-lbl">Max FloodWait (sec)</span>
+              <input id="max_flood_wait" type="number" value="{{ cfg.get('max_flood_wait', 500) }}">
+            </div>
+            <div>
+              <span class="sub-lbl">Threads (1-5)</span>
+              <input id="threads" type="number" min="1" max="5" value="{{ cfg.get('threads', 1) }}">
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <span class="sub-lbl">Account start delay min (s)</span>
+              <input id="start_delay_min" type="number" step="0.5" value="{{ cfg.get('start_delay_min', 1) }}">
+            </div>
+            <div>
+              <span class="sub-lbl">Account start delay max (s)</span>
+              <input id="start_delay_max" type="number" step="0.5" value="{{ cfg.get('start_delay_max', 3) }}">
+            </div>
+          </div>
+          <div class="control-row">
+            <button type="button" class="btn-go" onclick="startJob()">Start Task</button>
+            <button type="button" class="btn-halt" onclick="stopJob()">Stop Task</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-accounts" style="display:none;">
+        <div class="panel">
+          <div class="panel-title"><span>Session Strings (one per line, saved in Firebase)</span></div>
+          <textarea id="sessions" rows="7" placeholder="Paste Telethon session string(s), one per line">{{ saved_sessions_text }}</textarea>
+          <div class="control-row">
+            <button type="button" class="btn-go" onclick="saveSessions()">Save Sessions</button>
+            <button type="button" class="btn-mini" onclick="clearLogs()">Clear Logs</button>
+          </div>
+          <div class="hint" id="saveStatus">Saved sessions in Firebase: {{ saved_session_count }}</div>
+        </div>
+      </div>
+
+      <div id="tab-envinfo" style="display:none;">
+        <div class="panel">
+          <div class="panel-title"><span>Runtime Environment</span></div>
+          <div class="hint">
+            TG_API_ID: <strong>{{ "SET" if has_api_id else "MISSING" }}</strong><br>
+            TG_API_HASH: <strong>{{ "SET" if has_api_hash else "MISSING" }}</strong><br>
+            TG_SESSION (Env/DB): <strong>{{ "SET (" ~ saved_session_count ~ ")" if saved_session_count > 0 or has_env_session else "NOT SET" }}</strong><br>
+            Persistence: <strong>Firebase Realtime Database</strong>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <label>Message (optional, max 100 chars, supports {spintax|variants})</label>
-    <input id="message" maxlength="100" value="{{ cfg.get('message', '') }}" placeholder="{Spamming|Fake channel|Scam activity}">
-
-    <div class="row">
-      <div>
-        <label>When no message link is given</label>
-        <select id="msg_mode">
-          <option value="last" {% if cfg.get("msg_mode", "last") == "last" %}selected{% endif %}>Last message</option>
-          <option value="recent" {% if cfg.get("msg_mode") == "recent" %}selected{% endif %}>Recent N messages</option>
-        </select>
+    <div class="right-pane">
+      <div class="panel" style="margin-bottom:0;">
+        <div class="panel-title"><span>Target Links (one per line: message, channel, group, or user)</span></div>
+        <textarea id="links" rows="4" placeholder="https://t.me/channel_name/123&#10;https://t.me/c/1234567890/12&#10;https://t.me/username">{{ cfg.get("links", "") }}</textarea>
       </div>
-      <div>
-        <label>Recent message count (N)</label>
-        <input id="recent_count" type="number" value="{{ cfg.get('recent_count', 20) }}" min="1" max="100">
+
+      <div class="stats-bar">
+        <div class="stat-cell">
+          <div class="stat-num" id="stSent">{{ stats.sent }}</div>
+          <div class="stat-lbl">Sent</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-num" id="stFail" style="color:#f87171;">{{ stats.failed }}</div>
+          <div class="stat-lbl">Failed</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-num" id="stFlood" style="color:#fbbf24;">{{ stats.skipped_flood }}</div>
+          <div class="stat-lbl">FloodSkipped</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-num" id="stSessions" style="color:#38bdf8;">{{ saved_session_count }}</div>
+          <div class="stat-lbl">Sessions</div>
+        </div>
+      </div>
+
+      <div class="panel" style="flex:1; display:flex; flex-direction:column; margin-bottom:0;">
+        <div class="panel-title">
+          <span>Program Actions & Logs</span>
+          <button type="button" class="btn-mini" onclick="clearLogs()">Clear</button>
+        </div>
+        <pre id="logs"></pre>
       </div>
     </div>
-
-    <div class="row">
-      <div>
-        <label>Delay Min (sec)</label>
-        <input id="delay_min" type="number" step="0.5" value="{{ cfg.get('delay_min', 2) }}">
-      </div>
-      <div>
-        <label>Delay Max (sec)</label>
-        <input id="delay_max" type="number" step="0.5" value="{{ cfg.get('delay_max', 5) }}">
-      </div>
-    </div>
-
-    <div class="row">
-      <div>
-        <label>Max FloodWait (sec)</label>
-        <input id="max_flood_wait" type="number" value="{{ cfg.get('max_flood_wait', 120) }}">
-      </div>
-      <div>
-        <label>Threads (1-5)</label>
-        <input id="threads" type="number" value="{{ cfg.get('threads', 1) }}" min="1" max="5">
-      </div>
-    </div>
-
-    <div class="row">
-      <div>
-        <label>Account Start Delay Min (sec)</label>
-        <input id="start_delay_min" type="number" step="0.5" value="{{ cfg.get('start_delay_min', 1) }}">
-      </div>
-      <div>
-        <label>Account Start Delay Max (sec)</label>
-        <input id="start_delay_max" type="number" step="0.5" value="{{ cfg.get('start_delay_max', 3) }}">
-      </div>
-    </div>
-
-    <label>Session Strings (one per line, saved in Firebase)</label>
-    <textarea id="sessions" rows="2" placeholder="Paste session string(s) and click Save Sessions">{{ saved_sessions_text }}</textarea>
-    <div class="hint" id="saveStatus">Saved sessions in Firebase: {{ saved_session_count }}</div>
-
-    <div class="btns">
-      <button class="btn-start" onclick="startJob()">Start</button>
-      <button class="btn-stop" onclick="stopJob()">Stop</button>
-      <button class="btn-save" type="button" onclick="saveSessions()">Save Sessions</button>
-      <button class="btn-clear" onclick="clearLogs()">Clear Logs</button>
-    </div>
-
-    <label>Logs</label>
-    <pre id="logs"></pre>
   </div>
 
 <script>
+function switchTab(tabName, btnEl) {
+  ['reporter', 'accounts', 'envinfo'].forEach(t => {
+    document.getElementById('tab-' + t).style.display = (t === tabName) ? 'block' : 'none';
+  });
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+}
+
 function toggleAllReasons() {
   const cbs = document.querySelectorAll('.reason-cb');
   const allChecked = Array.from(cbs).every(c => c.checked);
@@ -503,6 +770,7 @@ async function saveSessions() {
   document.getElementById('saveStatus').textContent = data.ok
     ? 'Saved ' + data.count + ' session(s) to Firebase.'
     : 'Failed to save sessions.';
+  document.getElementById('stSessions').textContent = data.count || 0;
   pollStatus();
 }
 
@@ -538,8 +806,12 @@ async function clearLogs() {
 
 async function pollStatus() {
   const res = await fetch('/api/status');
+  if (res.status === 401) {
+    window.location.href = '/login';
+    return;
+  }
   const data = await res.json();
-  document.getElementById('jobState').textContent = data.running ? 'RUNNING' : 'IDLE';
+  document.getElementById('jobBadge').textContent = data.running ? 'RUNNING' : 'IDLE';
   document.getElementById('stSent').textContent = data.stats.sent;
   document.getElementById('stFail').textContent = data.stats.failed;
   document.getElementById('stFlood').textContent = data.stats.skipped_flood;
@@ -556,7 +828,34 @@ pollStatus();
 """
 
 
+@app.route("/login", methods=["GET", "POST"])
+def login_page():
+    if request.method == "POST":
+        u = (request.form.get("username") or "").strip()
+        p = (request.form.get("password") or "").strip()
+        if hmac.compare_digest(u, DASH_USER) and hmac.compare_digest(p, DASH_PASS):
+            resp = make_response(redirect(url_for("index")))
+            resp.set_cookie(
+                "tg_dash_auth",
+                make_auth_token(u),
+                max_age=86400 * 7,
+                httponly=True,
+                samesite="Lax",
+            )
+            return resp
+        return render_template_string(LOGIN_HTML, error="Invalid username or password.")
+    return render_template_string(LOGIN_HTML, error=None)
+
+
+@app.route("/logout")
+def logout_page():
+    resp = make_response(redirect(url_for("login_page")))
+    resp.delete_cookie("tg_dash_auth")
+    return resp
+
+
 @app.route("/")
+@login_required_page
 def index():
     with STATE_LOCK:
         saved_list = list(STATE["saved_sessions"])
@@ -568,7 +867,8 @@ def index():
         os.environ.get("TG_SESSIONS", "").strip() or os.environ.get("TG_SESSION_STRING", "").strip()
     )
     return render_template_string(
-        HTML_PAGE,
+        DASHBOARD_HTML,
+        username=DASH_USER,
         running=running,
         has_api_id=bool(os.environ.get("TG_API_ID", "").strip()),
         has_api_hash=bool(os.environ.get("TG_API_HASH", "").strip()),
@@ -587,6 +887,7 @@ def health():
 
 
 @app.route("/api/save-sessions", methods=["POST"])
+@login_required_api
 def api_save_sessions():
     payload = request.get_json(force=True, silent=True) or {}
     raw = str(payload.get("sessions") or "")
@@ -599,6 +900,7 @@ def api_save_sessions():
 
 
 @app.route("/api/start", methods=["POST"])
+@login_required_api
 def api_start():
     if STATE["running"]:
         return jsonify({"ok": False, "error": "Already running"}), 400
@@ -609,6 +911,7 @@ def api_start():
 
 
 @app.route("/api/stop", methods=["POST"])
+@login_required_api
 def api_stop():
     with STATE_LOCK:
         STATE["stop_requested"] = True
@@ -617,6 +920,7 @@ def api_stop():
 
 
 @app.route("/api/clear", methods=["POST"])
+@login_required_api
 def api_clear():
     with STATE_LOCK:
         STATE["logs"] = []
@@ -625,6 +929,7 @@ def api_clear():
 
 
 @app.route("/api/status")
+@login_required_api
 def api_status():
     with STATE_LOCK:
         return jsonify({
