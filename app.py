@@ -39,6 +39,7 @@ state = {
     "total": 0,
     "logs": [],
 }
+state_lock = threading.Lock()
 
 
 def init_sqlite():
@@ -81,9 +82,10 @@ def require_admin():
 
 def add_log(level: str, msg: str):
     timestamp = time.strftime("%I:%M:%S %p")
-    state["logs"].append({"time": timestamp, "level": level, "msg": msg})
-    if len(state["logs"]) > 400:
-        state["logs"].pop(0)
+    with state_lock:
+        state["logs"].append({"time": timestamp, "level": level, "msg": msg})
+        if len(state["logs"]) > 500:
+            state["logs"].pop(0)
 
 
 def safe_name(filename: str) -> str:
@@ -163,7 +165,7 @@ def fb_put(path: str, payload):
     if not fb_url:
         return False
     try:
-        r = requests.put(f"{fb_url}/{path}.json", json=payload, timeout=12)
+        r = requests.put(f"{fb_url}/{path}.json", json=payload, timeout=15)
         return r.status_code in (200, 204)
     except Exception:
         return False
@@ -174,7 +176,7 @@ def fb_get(path: str):
     if not fb_url:
         return None
     try:
-        r = requests.get(f"{fb_url}/{path}.json", timeout=12)
+        r = requests.get(f"{fb_url}/{path}.json", timeout=15)
         if r.status_code == 200:
             return r.json()
     except Exception:
@@ -187,7 +189,7 @@ def fb_delete(path: str):
     if not fb_url:
         return False
     try:
-        r = requests.delete(f"{fb_url}/{path}.json", timeout=12)
+        r = requests.delete(f"{fb_url}/{path}.json", timeout=15)
         return r.status_code in (200, 204)
     except Exception:
         return False
@@ -232,42 +234,41 @@ def delete_session_from_db(name: str):
     fb_delete(f"sessions/{name}")
 
 
-def get_all_session_names() -> list[str]:
-    names = set()
+def sync_all_sessions_map() -> dict[str, bytes]:
+    session_map: dict[str, bytes] = {}
     fb_sessions = fb_get("sessions")
+
+    conn = sqlite3.connect(DB_PATH)
     if isinstance(fb_sessions, dict):
-        conn = sqlite3.connect(DB_PATH)
         for k, v in fb_sessions.items():
             clean_k = safe_name(k)
             if clean_k and isinstance(v, dict) and v.get("b64"):
-                names.add(clean_k)
+                b64_str = v["b64"]
                 conn.execute(
                     "INSERT OR REPLACE INTO sessions (name, b64_data) VALUES (?, ?)",
-                    (clean_k, v["b64"]),
+                    (clean_k, b64_str),
                 )
+                try:
+                    session_map[clean_k] = base64.b64decode(b64_str.encode("utf-8"))
+                except Exception:
+                    pass
         conn.commit()
-        conn.close()
 
-    conn = sqlite3.connect(DB_PATH)
-    rows = conn.execute("SELECT name FROM sessions").fetchall()
+    rows = conn.execute("SELECT name, b64_data FROM sessions").fetchall()
     conn.close()
-    for (n,) in rows:
-        names.add(n)
 
-    return sorted(names)
+    for name, b64_str in rows:
+        if name not in session_map and b64_str:
+            try:
+                session_map[name] = base64.b64decode(b64_str.encode("utf-8"))
+            except Exception:
+                pass
+
+    return session_map
 
 
-def get_session_bytes(name: str) -> bytes | None:
-    fb_item = fb_get(f"sessions/{name}")
-    if isinstance(fb_item, dict) and fb_item.get("b64"):
-        return base64.b64decode(fb_item["b64"].encode("utf-8"))
-
-    conn = sqlite3.connect(DB_PATH)
-    row = conn.execute("SELECT b64_data FROM sessions WHERE name = ?", (name,)).fetchone()
-    conn.close()
-    if row and row[0]:
-        return base64.b64decode(row[0].encode("utf-8"))
-    return None
+def get_all_session_names() -> list[str]:
+    return sorted(sync_all_sessions_map().keys())
 
 
 @app.route("/")
@@ -357,8 +358,6 @@ async def resolve_msg_ids(client: TelegramClient, entity, scope: str, parsed_ids
         limit = 10
     elif "100 messages" in sc:
         limit = 100
-    elif "last message" in sc or "post only" in sc:
-        limit = 1
 
     ids = []
     async for m in client.iter_messages(entity, limit=limit):
@@ -435,98 +434,123 @@ async def run_mass_report(client: TelegramClient, session_name: str, opts: dict)
     return any_ok
 
 
-async def process_session(session_name: str, module_code: str, opts: dict, api_id: int, api_hash: str) -> bool:
-    session_bytes = get_session_bytes(session_name)
-    if not session_bytes:
-        add_log("ERR", f"[{session_name}] Session not found in Database.")
+async def process_single_session(
+    session_name: str,
+    session_bytes: bytes | None,
+    module_code: str,
+    opts: dict,
+    api_id: int,
+    api_hash: str,
+    sem: asyncio.Semaphore,
+) -> bool:
+    if state["stop_requested"]:
         return False
 
-    tmp_dir = tempfile.mkdtemp(prefix="tg_sess_")
-    tmp_session_base = os.path.join(tmp_dir, session_name)
-    with open(f"{tmp_session_base}.session", "wb") as f:
-        f.write(session_bytes)
-
-    client = TelegramClient(tmp_session_base, api_id, api_hash)
-    try:
-        await client.connect()
-        if not await client.is_user_authorized():
-            add_log("ERR", f"[{session_name}] Session unauthorized or expired.")
+    async with sem:
+        if state["stop_requested"]:
             return False
 
-        add_log("INF", f"[{session_name}] Connected")
+        if not session_bytes:
+            add_log("ERR", f"[{session_name}] Session not found in Database.")
+            return False
 
-        if module_code == "M12":
-            return await run_mass_report(client, session_name, opts)
+        tmp_dir = tempfile.mkdtemp(prefix="tg_sess_")
+        tmp_session_base = os.path.join(tmp_dir, session_name)
+        with open(f"{tmp_session_base}.session", "wb") as f:
+            f.write(session_bytes)
 
-        if module_code == "M13":
-            await client.send_message("SpamBot", "/start")
-            await asyncio.sleep(2)
-            msgs = await client.get_messages("SpamBot", limit=1)
-            reply = msgs[0].text.splitlines()[0] if msgs and msgs[0].text else "No reply"
-            add_log("OK", f"[{session_name}] SpamBot: {reply}")
-            return True
-
-        if module_code == "M4":
-            targets = opts.get("targets") or []
-            if not targets:
-                add_log("ERR", f"[{session_name}] No target provided.")
+        client = TelegramClient(tmp_session_base, api_id, api_hash)
+        try:
+            await client.connect()
+            if not await client.is_user_authorized():
+                add_log("ERR", f"[{session_name}] Session unauthorized or expired.")
                 return False
-            for raw_t in targets:
-                t_norm = normalize_username_or_link(raw_t)
-                ent = await client.get_entity(t_norm)
-                await client(JoinChannelRequest(ent))
-                add_log("OK", f"[{session_name}] Joined {t_norm}")
-            return True
 
-        if module_code == "M15":
+            add_log("INF", f"[{session_name}] Connected")
+
+            if module_code == "M12":
+                return await run_mass_report(client, session_name, opts)
+
+            if module_code == "M13":
+                await client.send_message("SpamBot", "/start")
+                await asyncio.sleep(2)
+                msgs = await client.get_messages("SpamBot", limit=1)
+                reply = msgs[0].text.splitlines()[0] if msgs and msgs[0].text else "No reply"
+                add_log("OK", f"[{session_name}] SpamBot: {reply}")
+                return True
+
+            if module_code == "M4":
+                targets = opts.get("targets") or []
+                if not targets:
+                    add_log("ERR", f"[{session_name}] No target provided.")
+                    return False
+                for raw_t in targets:
+                    t_norm = normalize_username_or_link(raw_t)
+                    ent = await client.get_entity(t_norm)
+                    await client(JoinChannelRequest(ent))
+                    add_log("OK", f"[{session_name}] Joined {t_norm}")
+                return True
+
+            if module_code == "M15":
+                me = await client.get_me()
+                add_log("OK", f"[{session_name}] ID: {me.id} | Premium: {getattr(me, 'premium', False)}")
+                return True
+
             me = await client.get_me()
-            add_log("OK", f"[{session_name}] ID: {me.id} | Premium: {getattr(me, 'premium', False)}")
+            add_log("OK", f"[{session_name}] Account valid (ID: {me.id})")
             return True
 
-        me = await client.get_me()
-        add_log("OK", f"[{session_name}] Account valid (ID: {me.id})")
-        return True
-
-    except Exception as exc:
-        add_log("ERR", f"[{session_name}] Error: {exc}")
-        return False
-    finally:
-        if client.is_connected():
-            await client.disconnect()
-        for fn in os.listdir(tmp_dir):
+        except Exception as exc:
+            add_log("ERR", f"[{session_name}] Error: {exc}")
+            return False
+        finally:
+            if client.is_connected():
+                try:
+                    await client.disconnect()
+                except Exception:
+                    pass
+            for fn in os.listdir(tmp_dir):
+                try:
+                    os.remove(os.path.join(tmp_dir, fn))
+                except Exception:
+                    pass
             try:
-                os.remove(os.path.join(tmp_dir, fn))
+                os.rmdir(tmp_dir)
             except Exception:
                 pass
-        try:
-            os.rmdir(tmp_dir)
-        except Exception:
-            pass
 
 
-def worker_loop(accounts: list[str], module_code: str, opts: dict, api_id: int, api_hash: str):
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    delay = max(0.5, float(opts.get("delay", 1)))
+async def run_pool(accounts: list[str], session_map: dict[str, bytes], module_code: str, opts: dict, api_id: int, api_hash: str):
+    concurrency = max(1, min(15, int(opts.get("max_concurrent", 1) or 1)))
+    delay = max(0.0, float(opts.get("delay", 1)))
+    sem = asyncio.Semaphore(concurrency)
 
-    try:
-        for idx, acc in enumerate(accounts):
-            if state["stop_requested"]:
-                add_log("INF", "Execution stopped by user.")
-                break
-
-            ok = loop.run_until_complete(process_session(acc, module_code, opts, api_id, api_hash))
+    async def runner(acc: str):
+        ok = await process_single_session(acc, session_map.get(acc), module_code, opts, api_id, api_hash, sem)
+        with state_lock:
             state["processed"] += 1
             if ok:
                 state["success"] += 1
             else:
                 state["failed"] += 1
+        if delay > 0 and not state["stop_requested"]:
+            await asyncio.sleep(delay)
 
-            if idx < len(accounts) - 1 and not state["stop_requested"]:
-                time.sleep(delay)
+    tasks = [asyncio.create_task(runner(acc)) for acc in accounts]
+    await asyncio.gather(*tasks, return_exceptions=True)
+
+
+def worker_loop(accounts: list[str], session_map: dict[str, bytes], module_code: str, opts: dict, api_id: int, api_hash: str):
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_until_complete(run_pool(accounts, session_map, module_code, opts, api_id, api_hash))
     finally:
         loop.close()
-        state["running"] = False
+        with state_lock:
+            state["running"] = False
+        if state["stop_requested"]:
+            add_log("INF", "Execution stopped by user.")
         add_log("OK", f"DONE | {state['success']} sent | {state['failed']} failed")
         add_log("OK", "Module completed successfully!")
 
@@ -556,6 +580,8 @@ def api_start():
     if not accounts:
         return jsonify({"error": "No accounts selected."}), 400
 
+    session_map = sync_all_sessions_map()
+
     opts = {
         "targets": targets,
         "delay": delay,
@@ -568,21 +594,22 @@ def api_start():
         "max_concurrent": payload.get("max_concurrent", 1),
     }
 
-    state.update({
-        "running": True,
-        "stop_requested": False,
-        "processed": 0,
-        "success": 0,
-        "failed": 0,
-        "total": len(accounts),
-        "logs": [],
-    })
+    with state_lock:
+        state.update({
+            "running": True,
+            "stop_requested": False,
+            "processed": 0,
+            "success": 0,
+            "failed": 0,
+            "total": len(accounts),
+            "logs": [],
+        })
 
     add_log("INF", "STC configuration processed successfully")
-    add_log("INF", f"Starting {module_code} on {len(accounts)} account(s)...")
+    add_log("INF", f"Starting {module_code} on {len(accounts)} account(s) (pool={max(1, min(15, int(opts['max_concurrent'] or 1)))})...")
     threading.Thread(
         target=worker_loop,
-        args=(accounts, module_code, opts, int(api_id_str), api_hash),
+        args=(accounts, session_map, module_code, opts, int(api_id_str), api_hash),
         daemon=True,
     ).start()
 
@@ -597,7 +624,10 @@ def api_stop():
 
 @app.route("/api/status", methods=["GET"])
 def api_status():
-    return jsonify(state)
+    with state_lock:
+        snapshot = dict(state)
+        snapshot["logs"] = list(state["logs"])
+    return jsonify(snapshot)
 
 
 if __name__ == "__main__":
