@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TelegramSolutions - Dynamic</title>
+  <title>TelegramSolutions — Динамическая версия</title>
   <style>
     :root {
       --bg-body: #090813;
@@ -53,7 +53,7 @@
       background: #474485;
     }
 
-    /* Top Sticky Header */
+    /* Верхняя закрепленная панель */
     .topbar {
       position: sticky;
       top: 0;
@@ -138,7 +138,7 @@
       box-shadow: 0 0 8px #10b981;
     }
 
-    /* Admin Modal */
+    /* Модальное окно администратора */
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -294,7 +294,7 @@
       gap: 22px;
     }
 
-    /* Hero Banner */
+    /* Главный баннер */
     .hero-card {
       background: linear-gradient(180deg, rgba(29, 27, 58, 0.9) 0%, rgba(19, 18, 40, 0.95) 100%);
       border: 1px solid var(--border-subtle);
@@ -359,7 +359,7 @@
       font-weight: 600;
     }
 
-    /* Section Card Wrapper */
+    /* Карточки секций */
     .panel {
       background: var(--bg-card);
       border: 1px solid var(--border-subtle);
@@ -385,7 +385,7 @@
       color: #e2e8f0;
     }
 
-    /* Global Settings Grid */
+    /* Сетка глобальных настроек */
     .settings-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -434,7 +434,7 @@
       color: var(--text-dim);
     }
 
-    /* Accounts Header Controls */
+    /* Управление списком аккаунтов */
     .account-controls {
       display: flex;
       align-items: center;
@@ -478,7 +478,7 @@
       color: #7dd3fc;
     }
 
-    /* Accounts Scrollable Grid */
+    /* Сетка аккаунтов */
     .accounts-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -559,7 +559,7 @@
       border-radius: 5px;
     }
 
-    /* Categories Grid */
+    /* Сетка категорий модулей */
     .categories-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -637,7 +637,7 @@
       line-height: 1.4;
     }
 
-    /* Module Execution Section */
+    /* Панель выполнения модуля */
     .execution-panel {
       border: 1px solid rgba(56, 189, 248, 0.3);
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
@@ -704,7 +704,7 @@
       border-color: #ef4444;
     }
 
-    /* Stats Boxes */
+    /* Карточки статистики */
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -736,7 +736,7 @@
       color: var(--text-muted);
     }
 
-    /* Progress Bar */
+    /* Индикатор прогресса */
     .progress-wrapper {
       background: var(--bg-card-inner);
       border: 1px solid var(--border-subtle);
@@ -766,7 +766,7 @@
       text-shadow: 0 1px 2px rgba(0,0,0,0.8);
     }
 
-    /* Active Worker Banner */
+    /* Баннер активного потока */
     .worker-banner {
       display: none;
       background: linear-gradient(90deg, #0284c7, #2563eb);
@@ -780,7 +780,7 @@
       letter-spacing: 0.4px;
     }
 
-    /* Terminal Log Box */
+    /* Консоль логов */
     .terminal-box {
       background: #080711;
       border: 1px solid rgba(99, 102, 241, 0.25);
@@ -822,33 +822,33 @@
 </head>
 <body>
 
-  <!-- Top Navbar -->
+  <!-- Верхняя панель -->
   <header class="topbar">
     <div class="topbar-left">
       <span class="tg-circle">✈</span>
       <span>Telegram Solutions</span>
     </div>
     <div class="topbar-right">
-      <button class="btn-admin-mini" onclick="openAdminModal()">🛡️ Admin</button>
+      <button class="btn-admin-mini" onclick="openAdminModal()">🛡️ Админ</button>
       <div class="status-pill">
         <span class="status-dot"></span>
-        <span id="connectionStatusText">Connected</span>
+        <span id="connectionStatusText">Подключено</span>
       </div>
     </div>
   </header>
 
-  <!-- Admin Modal (Accounts & Sessions Only) -->
+  <!-- Окно панели администратора -->
   <div class="modal-backdrop" id="adminModal" onclick="handleBackdropClick(event)">
     <div class="modal-card">
       <div class="modal-header">
-        <div class="modal-title">🛡️ Admin Control Panel</div>
+        <div class="modal-title">🛡️ Панель администратора</div>
         <button class="btn-close-modal" onclick="closeAdminModal()">✕</button>
       </div>
 
       <div class="admin-section">
         <div class="admin-sec-title">
-          <span>📱 Accounts & Sessions (Add / Remove)</span>
-          <span class="db-tag">Firebase RTDB Synced</span>
+          <span>📱 Аккаунты и сессии (Добавить / Удалить)</span>
+          <span class="db-tag">Синхронизация Firebase RTDB</span>
         </div>
 
         <div class="add-acc-row">
@@ -856,26 +856,26 @@
             type="text"
             class="form-control"
             id="newAccountInput"
-            placeholder="Phone / ID (e.g. 8801712345678)"
+            placeholder="Номер / ID (например: 79991234567)"
             onkeydown="if(event.key==='Enter') addAdminAccount()"
           />
           <input
             type="text"
             class="form-control"
             id="newAccountSession"
-            placeholder="StringSession (optional if set in Render Env)"
+            placeholder="StringSession (необязательно, если задан в Render)"
           />
-          <button class="btn-add-acc" onclick="addAdminAccount()">+ Add</button>
+          <button class="btn-add-acc" onclick="addAdminAccount()">+ Добавить</button>
         </div>
 
         <div class="form-group">
-          <label class="form-label">📥 Bulk Add Sessions (One per line: phone | session_string)</label>
+          <label class="form-label">📥 Массовое добавление сессий (по одной в строке: телефон | session_string)</label>
           <textarea
             class="form-control"
             id="bulkSessionsInput"
-            placeholder="8801711111111 | 1AgAOMTQ3LjE...&#10;8801722222222 | 1AgAOMTQ3LjE..."
+            placeholder="79991111111 | 1AgAOMTQ3LjE...&#10;79992222222 | 1AgAOMTQ3LjE..."
           ></textarea>
-          <button class="btn-sm cyan" style="align-self:flex-start;" onclick="bulkAddAccounts()">📥 Import All Sessions</button>
+          <button class="btn-sm cyan" style="align-self:flex-start;" onclick="bulkAddAccounts()">📥 Импортировать все сессии</button>
         </div>
 
         <div class="admin-acc-list" id="adminAccountList"></div>
@@ -885,396 +885,396 @@
 
   <main class="container">
 
-    <!-- Hero Title Banner -->
+    <!-- Главный баннер -->
     <section class="hero-card">
       <div class="hero-title">
         <span class="hero-icon">✈</span>
         <span>TELEGRAM SOLUTIONS</span>
       </div>
       <div class="hero-actions">
-        <button class="btn-contact" onclick="alert('Contact us on Telegram for software purchase & support.')">
-          <span>✈</span> Contact Us
+        <button class="btn-contact" onclick="alert('Свяжитесь с нами в Telegram по вопросам покупки и поддержки.')">
+          <span>✈</span> Связаться с нами
         </button>
-        <div class="version-badge">v3.8 - Dynamic Edition</div>
+        <div class="version-badge">v3.8 — Динамическая редакция</div>
       </div>
     </section>
 
-    <!-- Global Settings -->
+    <!-- Глобальные настройки -->
     <section class="panel">
       <div class="panel-header">
         <div class="panel-title">
-          <span>⚙️</span> Global Settings
+          <span>⚙️</span> Глобальные настройки
         </div>
       </div>
       <div class="settings-grid">
         <div class="form-group">
-          <label class="form-label">⚡ Max Threads</label>
+          <label class="form-label">⚡ Макс. потоков</label>
           <input type="number" class="form-control" id="globalThreads" value="5" min="1" max="50" />
         </div>
         <div class="form-group">
-          <label class="form-label">🔍 Account Filter</label>
+          <label class="form-label">🔍 Фильтр аккаунтов</label>
           <select class="form-control" id="accountFilter" onchange="renderAccounts()">
-            <option value="all">All Accounts</option>
-            <option value="valid">Valid Only</option>
-            <option value="proxy">With Proxy</option>
+            <option value="all">Все аккаунты</option>
+            <option value="valid">Только валидные</option>
+            <option value="proxy">С прокси</option>
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">🚀 Auto Start</label>
+          <label class="form-label">🚀 Автозапуск</label>
           <select class="form-control" id="autoStart">
-            <option value="manual">Manual</option>
-            <option value="auto">Auto on Launch</option>
+            <option value="manual">Вручную</option>
+            <option value="auto">Авто при запуске</option>
           </select>
         </div>
       </div>
     </section>
 
-    <!-- Accounts Panel -->
+    <!-- Список аккаунтов -->
     <section class="panel">
       <div class="panel-header">
         <div class="panel-title">
-          <span>👥</span> Accounts (<span id="totalAccountCount">0</span>)
+          <span>👥</span> Аккаунты (<span id="totalAccountCount">0</span>)
         </div>
         <div class="account-controls">
-          <div class="pill-counter">Selected: <span id="selectedCount">0</span></div>
-          <button class="btn-sm" onclick="toggleSelectAll()">☑ Select All</button>
-          <button class="btn-sm cyan" onclick="refreshAccounts()">🔄 Refresh</button>
+          <div class="pill-counter">Выбрано: <span id="selectedCount">0</span></div>
+          <button class="btn-sm" onclick="toggleSelectAll()">☑ Выбрать все</button>
+          <button class="btn-sm cyan" onclick="refreshAccounts()">🔄 Обновить</button>
         </div>
       </div>
       <div class="accounts-grid" id="accountsGrid"></div>
     </section>
 
-    <!-- Modules Categories (Row 1) -->
+    <!-- Категории модулей (ряд 1) -->
     <section class="categories-grid">
       <div class="category-box">
-        <div class="category-title">✉️ Mass Mailings</div>
+        <div class="category-title">✉️ Массовые рассылки</div>
         <div class="module-item" data-mod="mass_dm_user" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M1</span>
-            <span class="mod-name">MASS DM WITH USERNAME</span>
+            <span class="mod-name">МАССОВАЯ РАССЫЛКА ПО USERNAME</span>
           </div>
-          <div class="mod-desc">Sends bulk messages to usernames</div>
+          <div class="mod-desc">Отправка массовых сообщений по именам пользователей</div>
         </div>
         <div class="module-item" data-mod="mass_dm_phone" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M2</span>
-            <span class="mod-name">MASS DM WITH PHONE NUMBER</span>
+            <span class="mod-name">МАССОВАЯ РАССЫЛКА ПО НОМЕРУ ТЕЛЕФОНА</span>
           </div>
-          <div class="mod-desc">Sends bulk messages to phone numbers</div>
+          <div class="mod-desc">Отправка массовых сообщений по номерам телефонов</div>
         </div>
         <div class="module-item" data-mod="mass_dm_id" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M3</span>
-            <span class="mod-name">MASS DM WITH USER ID</span>
+            <span class="mod-name">МАССОВАЯ РАССЫЛКА ПО USER ID</span>
           </div>
-          <div class="mod-desc">Sends bulk messages to user IDs</div>
+          <div class="mod-desc">Отправка массовых сообщений по ID пользователей</div>
         </div>
       </div>
 
       <div class="category-box">
-        <div class="category-title">👥 Group Management</div>
+        <div class="category-title">👥 Управление группами</div>
         <div class="module-item" data-mod="join_groups" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M4</span>
-            <span class="mod-name">JOIN GROUPS/CHANNELS</span>
+            <span class="mod-name">ВСТУПЛЕНИЕ В ГРУППЫ / КАНАЛЫ</span>
           </div>
-          <div class="mod-desc">Joins groups or channels in bulk</div>
+          <div class="mod-desc">Массовое вступление в группы или каналы</div>
         </div>
         <div class="module-item" data-mod="leave_groups" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M5</span>
-            <span class="mod-name">LEAVE GROUPS/CHANNELS</span>
+            <span class="mod-name">ВЫХОД ИЗ ГРУПП / КАНАЛОВ</span>
           </div>
-          <div class="mod-desc">Leaves groups or channels in bulk</div>
+          <div class="mod-desc">Массовый выход из групп или каналов</div>
         </div>
         <div class="module-item" data-mod="add_contacts_group" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M6</span>
-            <span class="mod-name">ADD CONTACTS TO GROUP</span>
+            <span class="mod-name">ДОБАВЛЕНИЕ КОНТАКТОВ В ГРУППУ</span>
           </div>
-          <div class="mod-desc">Adds members to a group in bulk</div>
+          <div class="mod-desc">Массовое добавление участников в группу</div>
         </div>
         <div class="module-item" data-mod="member_add" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M19</span>
-            <span class="mod-name">MEMBER ADD</span>
+            <span class="mod-name">ИНВАЙТИНГ УЧАСТНИКОВ</span>
           </div>
-          <div class="mod-desc">Adds members to groups/channels from username list with multi-account support</div>
+          <div class="mod-desc">Добавление участников в группы/каналы из списка username с поддержкой нескольких аккаунтов</div>
         </div>
       </div>
 
       <div class="category-box">
-        <div class="category-title">🛡️ Account Management</div>
+        <div class="category-title">🛡️ Управление аккаунтами</div>
         <div class="module-item" data-mod="account_warmup" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M8</span>
-            <span class="mod-name">ACCOUNT WARMUP</span>
+            <span class="mod-name">ПРОГРЕВ АККАУНТОВ</span>
           </div>
-          <div class="mod-desc">Warms up accounts with realistic activity</div>
+          <div class="mod-desc">Прогрев аккаунтов с реалистичной активностью</div>
         </div>
         <div class="module-item" data-mod="check_accounts" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M9</span>
-            <span class="mod-name">CHECK ACCOUNTS</span>
+            <span class="mod-name">ПРОВЕРКА АККАУНТОВ</span>
           </div>
-          <div class="mod-desc">Checks account status and restrictions</div>
+          <div class="mod-desc">Проверка статуса и ограничений аккаунтов</div>
         </div>
         <div class="module-item active" data-mod="mass_reporter" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M12</span>
-            <span class="mod-name">MASS REPORTER - ADVANCED</span>
+            <span class="mod-name">МАССОВЫЕ ЖАЛОБЫ — ПРОДВИНУТЫЙ</span>
           </div>
-          <div class="mod-desc">Advanced reporting system with all Telegram report reasons</div>
+          <div class="mod-desc">Расширенная система жалоб со всеми причинами Telegram</div>
         </div>
         <div class="module-item" data-mod="spambot_check" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M13</span>
-            <span class="mod-name">SPAMBOT CHECK</span>
+            <span class="mod-name">ПРОВЕРКА ЧЕРЕЗ @SPAMBOT</span>
           </div>
-          <div class="mod-desc">Checks accounts via @SpamBot</div>
+          <div class="mod-desc">Проверка аккаунтов через бота @SpamBot</div>
         </div>
         <div class="module-item" data-mod="channel_owner" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M14</span>
-            <span class="mod-name">CHANNEL OWNER TRANSFER</span>
+            <span class="mod-name">ПЕРЕДАЧА ПРАВ ВЛАДЕЛЬЦА КАНАЛА</span>
           </div>
-          <div class="mod-desc">Transfers channel ownership to another account</div>
+          <div class="mod-desc">Передача прав владельца канала другому аккаунту</div>
         </div>
         <div class="module-item" data-mod="tg_simulator" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M16</span>
-            <span class="mod-name">TELEGRAM SIMULATOR</span>
+            <span class="mod-name">СИМУЛЯТОР TELEGRAM</span>
           </div>
-          <div class="mod-desc">Simulates real user behavior</div>
+          <div class="mod-desc">Имитация реального поведения пользователя</div>
         </div>
         <div class="module-item" data-mod="bot_block" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M17</span>
-            <span class="mod-name">BOT BLOCK WITHOUT BLOCK</span>
+            <span class="mod-name">БЛОКИРОВКА БОТА БЕЗ БЛОКИРОВКИ</span>
           </div>
-          <div class="mod-desc">Handles bot restrictions</div>
+          <div class="mod-desc">Обработка ограничений ботов</div>
         </div>
         <div class="module-item" data-mod="username_claimer" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M20</span>
-            <span class="mod-name">USERNAME CLAIMER</span>
+            <span class="mod-name">ЗАНЯТИЕ USERNAME</span>
           </div>
-          <div class="mod-desc">Claims available Telegram usernames by creating channels. Sets channel title, photo, and sends contact message.</div>
+          <div class="mod-desc">Занимает свободные username Telegram путем создания каналов, настройки названия, фото и отправки сообщения</div>
         </div>
         <div class="module-item" data-mod="session_tdata" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M21</span>
-            <span class="mod-name">SESSION TO TDATA CONVERTER</span>
+            <span class="mod-name">КОНВЕРТЕР SESSION В TDATA</span>
           </div>
-          <div class="mod-desc">Converts Telethon/Pyrogram session files to TDATA format without connecting to accounts</div>
+          <div class="mod-desc">Конвертирует сессии Telethon/Pyrogram в формат TDATA без подключения к аккаунтам</div>
         </div>
       </div>
     </section>
 
-    <!-- Modules Categories (Row 2) -->
+    <!-- Категории модулей (ряд 2) -->
     <section class="categories-grid">
       <div class="category-box">
-        <div class="category-title">📇 Contact Management</div>
+        <div class="category-title">📇 Управление контактами</div>
         <div class="module-item" data-mod="add_contacts" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M7</span>
-            <span class="mod-name">ADD CONTACTS</span>
+            <span class="mod-name">ДОБАВЛЕНИЕ КОНТАКТОВ</span>
           </div>
-          <div class="mod-desc">Adds contacts to address book in bulk</div>
+          <div class="mod-desc">Массовое добавление контактов в адресную книгу</div>
         </div>
         <div class="module-item" data-mod="delete_contacts" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M10</span>
-            <span class="mod-name">DELETE CONTACTS</span>
+            <span class="mod-name">УДАЛЕНИЕ КОНТАКТОВ</span>
           </div>
-          <div class="mod-desc">Deletes contacts from address book in bulk</div>
+          <div class="mod-desc">Массовое удаление контактов из адресной книги</div>
         </div>
       </div>
 
       <div class="category-box">
-        <div class="category-title">💬 Message Management</div>
+        <div class="category-title">💬 Управление сообщениями</div>
         <div class="module-item" data-mod="delete_messages" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M11</span>
-            <span class="mod-name">DELETE MESSAGES</span>
+            <span class="mod-name">УДАЛЕНИЕ СООБЩЕНИЙ</span>
           </div>
-          <div class="mod-desc">Deletes messages from chats in bulk</div>
+          <div class="mod-desc">Массовое удаление сообщений из чатов</div>
         </div>
       </div>
 
       <div class="category-box">
-        <div class="category-title">📊 Data Scraping</div>
+        <div class="category-title">📊 Парсинг данных</div>
         <div class="module-item" data-mod="member_scraper" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M15</span>
-            <span class="mod-name">MEMBER SCRAPER</span>
+            <span class="mod-name">ПАРСЕР УЧАСТНИКОВ</span>
           </div>
-          <div class="mod-desc">Scrapes members from channels/groups to Excel</div>
+          <div class="mod-desc">Сбор участников из каналов/групп в Excel</div>
         </div>
       </div>
 
       <div class="category-box">
-        <div class="category-title">📥 DM Management</div>
+        <div class="category-title">📥 Управление личными сообщениями</div>
         <div class="module-item" data-mod="dm_hub" onclick="selectModule(this)">
           <div class="module-header">
             <span class="mod-tag">M18</span>
-            <span class="mod-name">DM HUB - DM ACTIVITY MANAGER</span>
+            <span class="mod-name">DM HUB — МЕНЕДЖЕР ЛИЧНЫХ СООБЩЕНИЙ</span>
           </div>
-          <div class="mod-desc">Manages incoming DMs from multiple accounts through a central control channel. Forward DMs to control group, reply through the group.</div>
+          <div class="mod-desc">Управляет входящими личными сообщениями нескольких аккаунтов через центральный канал/группу управления</div>
         </div>
       </div>
     </section>
 
-    <!-- Module Execution Panel -->
+    <!-- Панель выполнения модуля -->
     <section class="panel execution-panel" id="executionPanel">
       <div class="panel-header">
         <div class="panel-title">
-          <span>⚡</span> Module Execution — <span id="activeModuleLabel" style="color:#38bdf8;">M12: MASS REPORTER - ADVANCED</span>
+          <span>⚡</span> Выполнение модуля — <span id="activeModuleLabel" style="color:#38bdf8;">M12: МАССОВЫЕ ЖАЛОБЫ — ПРОДВИНУТЫЙ</span>
         </div>
       </div>
 
       <div id="moduleConfigForm">
         <div class="exec-grid">
           <div class="form-group">
-            <label class="form-label">🎯 Report Type <span style="color:#ef4444;">*</span></label>
+            <label class="form-label">🎯 Тип жалобы <span style="color:#ef4444;">*</span></label>
             <select class="form-control" id="reportType">
-              <option value="Channel / Group / Bot">Channel / Group / Bot</option>
-              <option value="Specific Message Link" selected>Specific Message Link</option>
-              <option value="Profile Photo">Profile Photo</option>
-              <option value="Bot Direct Complaint">Bot Direct Complaint</option>
+              <option value="Канал / Группа / Бот">Канал / Группа / Бот</option>
+              <option value="Ссылка на конкретное сообщение" selected>Ссылка на конкретное сообщение</option>
+              <option value="Фото профиля">Фото профиля</option>
+              <option value="Прямая жалоба на бота">Прямая жалоба на бота</option>
             </select>
-            <span class="form-hint">Select what you want to report</span>
+            <span class="form-hint">Выберите объект жалобы</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label">📌 Targets <span style="color:#ef4444;">*</span></label>
-            <textarea class="form-control" id="reportTargets" placeholder="@targetchannel&#10;@targetusername&#10;https://t.me/channel/123">https://t.me/testttttttttttttttttttt1/3</textarea>
-            <span class="form-hint">Enter targets (one per line)</span>
+            <label class="form-label">📌 Цели <span style="color:#ef4444;">*</span></label>
+            <textarea class="form-control" id="reportTargets" placeholder="@целевой_канал&#10;@имя_пользователя&#10;https://t.me/channel/123">https://t.me/testttttttttttttttttttt1/3</textarea>
+            <span class="form-hint">Введите цели (по одной на строку)</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label">📋 Report Scope</label>
+            <label class="form-label">📋 Область жалобы</label>
             <select class="form-control" id="reportScope">
-              <option value="Peer Only" selected>Peer Only</option>
-              <option value="Last Message">Last Message</option>
-              <option value="Last 10 Messages">Last 10 Messages</option>
-              <option value="All Messages (Max 100)">All Messages (Max 100)</option>
+              <option value="Только объект (Peer)" selected>Только объект (Peer)</option>
+              <option value="Последнее сообщение">Последнее сообщение</option>
+              <option value="Последние 10 сообщений">Последние 10 сообщений</option>
+              <option value="Все сообщения (макс. 100)">Все сообщения (макс. 100)</option>
             </select>
-            <span class="form-hint">What to include in the report</span>
+            <span class="form-hint">Что включить в жалобу</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label">⚠️ Report Reason</label>
+            <label class="form-label">⚠️ Причина жалобы</label>
             <select class="form-control" id="reportReason">
-              <option value="Spam - Promoting Content">Spam - Promoting Content</option>
-              <option value="Spam - Promoting Illegal">Spam - Promoting Illegal</option>
-              <option value="Spam - Insults/False Info">Spam - Insults/False Info</option>
-              <option value="Spam - Impersonation">Spam - Impersonation</option>
-              <option value="Spam - Financial Fraud">Spam - Financial Fraud</option>
-              <option value="Spam - Malware/Phishing">Spam - Malware/Phishing</option>
-              <option value="Spam - Fraudulent Seller">Spam - Fraudulent Seller</option>
-              <option value="Violence - Hate Speech">Violence - Hate Speech</option>
-              <option value="Violence - Calling for Violence">Violence - Calling for Violence</option>
-              <option value="Violence - Graphic Content">Violence - Graphic Content</option>
-              <option value="Violence - Extreme Violence">Violence - Extreme Violence</option>
-              <option value="Violence - Terrorism">Violence - Terrorism</option>
-              <option value="Violence - Organized Crime">Violence - Organized Crime</option>
-              <option value="Violence - Animal Abuse">Violence - Animal Abuse</option>
-              <option value="Child Abuse - Sexual (CSAM)">Child Abuse - Sexual (CSAM)</option>
-              <option value="Child Abuse - Physical">Child Abuse - Physical</option>
-              <option value="Illegal - Drugs">Illegal - Drugs</option>
-              <option value="Illegal - Firearms">Illegal - Firearms</option>
-              <option value="Illegal - Weapons">Illegal - Weapons</option>
-              <option value="Illegal - Hacking Tools">Illegal - Hacking Tools</option>
-              <option value="Illegal - False Documents">Illegal - False Documents</option>
-              <option value="Illegal - Counterfeit Money">Illegal - Counterfeit Money</option>
-              <option value="Illegal - Counterfeit Goods">Illegal - Counterfeit Goods</option>
-              <option value="Adult - Sexual Services">Adult - Sexual Services</option>
-              <option value="Adult - Non-consensual">Adult - Non-consensual</option>
-              <option value="Adult - Other Illegal">Adult - Other Illegal</option>
-              <option value="Personal Data - Stolen Credentials">Personal Data - Stolen Credentials</option>
-              <option value="Personal Data - Private Images">Personal Data - Private Images</option>
-              <option value="Personal Data - Phone/Address">Personal Data - Phone/Address</option>
-              <option value="Copyright Violation" selected>Copyright Violation</option>
-              <option value="Other - False Information">Other - False Information</option>
-              <option value="Other - I Don't Like It">Other - I Don't Like It</option>
-              <option value="Other - Should Be Removed">Other - Should Be Removed</option>
+              <option value="Спам — продвижение контента">Спам — продвижение контента</option>
+              <option value="Спам — продвижение запрещенного">Спам — продвижение запрещенного</option>
+              <option value="Спам — оскорбления / ложная информация">Спам — оскорбления / ложная информация</option>
+              <option value="Спам — выдача себя за другое лицо">Спам — выдача себя за другое лицо</option>
+              <option value="Спам — финансовое мошенничество">Спам — финансовое мошенничество</option>
+              <option value="Спам — вредоносное ПО / фишинг">Спам — вредоносное ПО / фишинг</option>
+              <option value="Спам — недобросовестный продавец">Спам — недобросовестный продавец</option>
+              <option value="Насилие — язык вражды">Насилие — язык вражды</option>
+              <option value="Насилие — призывы к насилию">Насилие — призывы к насилию</option>
+              <option value="Насилие — шокирующий контент">Насилие — шокирующий контент</option>
+              <option value="Насилие — экстремальная жестокость">Насилие — экстремальная жестокость</option>
+              <option value="Насилие — терроризм">Насилие — терроризм</option>
+              <option value="Насилие — организованная преступность">Насилие — организованная преступность</option>
+              <option value="Насилие — жестокое обращение с животными">Насилие — жестокое обращение с животными</option>
+              <option value="Жестокое обращение с детьми — сексуальное (CSAM)">Жестокое обращение с детьми — сексуальное (CSAM)</option>
+              <option value="Жестокое обращение с детьми — физическое">Жестокое обращение с детьми — физическое</option>
+              <option value="Незаконное — наркотики">Незаконное — наркотики</option>
+              <option value="Незаконное — огнестрельное оружие">Незаконное — огнестрельное оружие</option>
+              <option value="Незаконное — оружие">Незаконное — оружие</option>
+              <option value="Незаконное — инструменты взлома">Незаконное — инструменты взлома</option>
+              <option value="Незаконное — поддельные документы">Незаконное — поддельные документы</option>
+              <option value="Незаконное — фальшивые деньги">Незаконное — фальшивые деньги</option>
+              <option value="Незаконное — контрафактные товары">Незаконное — контрафактные товары</option>
+              <option value="Контент 18+ — сексуальные услуги">Контент 18+ — сексуальные услуги</option>
+              <option value="Контент 18+ — без согласия">Контент 18+ — без согласия</option>
+              <option value="Контент 18+ — иное незаконное">Контент 18+ — иное незаконное</option>
+              <option value="Личные данные — украденные учетные данные">Личные данные — украденные учетные данные</option>
+              <option value="Личные данные — личные изображения">Личные данные — личные изображения</option>
+              <option value="Личные данные — телефон / адрес">Личные данные — телефон / адрес</option>
+              <option value="Нарушение авторских прав" selected>Нарушение авторских прав</option>
+              <option value="Другое — ложная информация">Другое — ложная информация</option>
+              <option value="Другое — не нравится">Другое — не нравится</option>
+              <option value="Другое — должно быть удалено">Другое — должно быть удалено</option>
             </select>
-            <span class="form-hint">Select the main reason for reporting</span>
+            <span class="form-hint">Выберите основную причину жалобы</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label">➕ Additional Reason 1 (Optional)</label>
+            <label class="form-label">➕ Доп. причина 1 (необязательно)</label>
             <select class="form-control" id="addReason1"></select>
-            <span class="form-hint">Add another reason (optional)</span>
+            <span class="form-hint">Дополнительная причина (необязательно)</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label">➕ Additional Reason 2 (Optional)</label>
+            <label class="form-label">➕ Доп. причина 2 (необязательно)</label>
             <select class="form-control" id="addReason2"></select>
-            <span class="form-hint">Add another reason (optional)</span>
+            <span class="form-hint">Дополнительная причина (необязательно)</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label">📝 Report Message (Optional)</label>
-            <textarea class="form-control" id="reportMessage" placeholder="Add extra details to your report...&#10;Example: This channel is selling fake documents.">Just Test</textarea>
-            <span class="form-hint">Optional - adds context to reports</span>
+            <label class="form-label">📝 Текст жалобы (необязательно)</label>
+            <textarea class="form-control" id="reportMessage" placeholder="Добавьте подробности к жалобе...&#10;Например: Канал распространяет поддельные документы.">Тестовая жалоба</textarea>
+            <span class="form-hint">Необязательно — добавляет описание к жалобе</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label">⏱️ Delay Between Targets (sec)</label>
+            <label class="form-label">⏱️ Задержка между целями (сек.)</label>
             <input type="number" class="form-control" id="delaySec" value="1" min="0" max="300" />
-            <span class="form-hint">Wait time between targets</span>
+            <span class="form-hint">Пауза между целями</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label">👥 Max Concurrent Accounts</label>
+            <label class="form-label">👥 Макс. одновременных аккаунтов</label>
             <input type="number" class="form-control" id="maxConcurrent" value="5" min="1" max="100" />
-            <span class="form-hint">Accounts to run simultaneously</span>
+            <span class="form-hint">Количество аккаунтов для одновременной работы</span>
           </div>
         </div>
       </div>
 
-      <!-- Execution Buttons -->
+      <!-- Кнопки управления выполнением -->
       <div class="exec-actions">
         <button class="btn-start" id="btnStart" onclick="startModule()">
-          <span>▶</span> Start Module
+          <span>▶</span> Запустить модуль
         </button>
         <button class="btn-stop" id="btnStop" onclick="stopModule()" disabled>
-          <span>⏹</span> Stop Module
+          <span>⏹</span> Остановить модуль
         </button>
       </div>
 
-      <!-- Live Counters -->
+      <!-- Счетчики статистики -->
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-value" id="statProcessed">0</div>
-          <div class="stat-label">Processed</div>
+          <div class="stat-label">Обработано</div>
         </div>
         <div class="stat-card">
           <div class="stat-value green" id="statSuccess">0</div>
-          <div class="stat-label">Success</div>
+          <div class="stat-label">Успешно</div>
         </div>
         <div class="stat-card">
           <div class="stat-value red" id="statFailed">0</div>
-          <div class="stat-label">Failed</div>
+          <div class="stat-label">Ошибки</div>
         </div>
         <div class="stat-card">
           <div class="stat-value" id="statRuntime">00:00</div>
-          <div class="stat-label">Runtime</div>
+          <div class="stat-label">Время работы</div>
         </div>
       </div>
 
-      <!-- Progress Bar -->
+      <!-- Шкала прогресса -->
       <div class="progress-wrapper">
         <div class="progress-fill" id="progressFill"></div>
         <div class="progress-text" id="progressText">0%</div>
       </div>
 
-      <!-- Active Account Worker Banner -->
-      <div class="worker-banner" id="workerBanner">Active Sessions Running</div>
+      <!-- Баннер активных сессий -->
+      <div class="worker-banner" id="workerBanner">Запущены активные сессии</div>
 
-      <!-- Live Console Terminal -->
+      <!-- Терминал логов -->
       <div class="terminal-box" id="terminalBox"></div>
     </section>
 
@@ -1282,7 +1282,7 @@
 
   <script>
     const FIREBASE_DB_URL = "https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app";
-    const STORAGE_ACCOUNTS_KEY = "tg_solutions_accounts_v3";
+    const STORAGE_ACCOUNTS_KEY = "tg_solutions_accounts_ru_v1";
 
     let accounts = [];
 
@@ -1360,7 +1360,7 @@
       container.innerHTML = "";
 
       if (accounts.length === 0) {
-        container.innerHTML = `<div style="color:var(--text-muted);font-size:12px;padding:6px;">No accounts added yet. Add numbers or import sessions above.</div>`;
+        container.innerHTML = `<div style="color:var(--text-muted);font-size:12px;padding:6px;">Аккаунты еще не добавлены. Введите номер или импортируйте сессии выше.</div>`;
         return;
       }
 
@@ -1372,10 +1372,10 @@
           <div>
             <strong>${acc.phone}</strong>
             <span style="color:${hasSess ? '#34d399' : '#38bdf8'};font-size:11px;margin-left:8px;">
-              ${hasSess ? "Session Ready" : "Uses Render Env Session"}
+              ${hasSess ? "Сессия готова" : "Используется сессия из Render Env"}
             </span>
           </div>
-          <button class="btn-remove-acc" onclick="removeAdminAccount(${idx})">Remove</button>
+          <button class="btn-remove-acc" onclick="removeAdminAccount(${idx})">Удалить</button>
         `;
         container.appendChild(row);
       });
@@ -1388,7 +1388,7 @@
       const sessionString = sessInput.value.trim();
 
       if (!phone) {
-        alert("Please enter an account number!");
+        alert("Пожалуйста, введите номер аккаунта!");
         return;
       }
 
@@ -1408,13 +1408,13 @@
       renderAccounts();
       renderAdminAccountList();
       const synced = await syncToFirebase("accounts", accounts);
-      appendLog("OK", `Added account ${phone}${synced ? " (Firebase synced)" : ""}`, "log-ok");
+      appendLog("ОК", `Добавлен аккаунт ${phone}${synced ? " (синхронизировано с Firebase)" : ""}`, "log-ok");
     }
 
     async function bulkAddAccounts() {
       const raw = document.getElementById("bulkSessionsInput").value.trim();
       if (!raw) {
-        alert("Paste phone | session_string lines first!");
+        alert("Сначала вставьте строки формата телефон | session_string!");
         return;
       }
 
@@ -1444,7 +1444,7 @@
       renderAccounts();
       renderAdminAccountList();
       const synced = await syncToFirebase("accounts", accounts);
-      appendLog("OK", `Imported ${addedCount} session account(s)${synced ? " & synced to Firebase" : ""}`, "log-ok");
+      appendLog("ОК", `Импортировано аккаунтов с сессиями: ${addedCount}${synced ? " (синхронизировано с Firebase)" : ""}`, "log-ok");
     }
 
     async function removeAdminAccount(index) {
@@ -1457,7 +1457,7 @@
       renderAccounts();
       renderAdminAccountList();
       const synced = await syncToFirebase("accounts", accounts);
-      appendLog("WARN", `Removed account ${removed.phone}${synced ? " (Firebase synced)" : ""}`, "log-warn");
+      appendLog("ПРЕД", `Удален аккаунт ${removed.phone}${synced ? " (синхронизировано с Firebase)" : ""}`, "log-warn");
     }
 
     function populateAdditionalReasons() {
@@ -1469,14 +1469,14 @@
       r2.innerHTML = "";
 
       const noneOpt1 = document.createElement("option");
-      noneOpt1.value = "None";
-      noneOpt1.textContent = "None";
+      noneOpt1.value = "Нет";
+      noneOpt1.textContent = "Нет";
       noneOpt1.selected = true;
       r1.appendChild(noneOpt1);
 
       const noneOpt2 = document.createElement("option");
-      noneOpt2.value = "None";
-      noneOpt2.textContent = "None";
+      noneOpt2.value = "Нет";
+      noneOpt2.textContent = "Нет";
       noneOpt2.selected = true;
       r2.appendChild(noneOpt2);
 
@@ -1516,8 +1516,8 @@
           <div class="account-info">
             <div class="account-phone">${acc.phone}</div>
             <div class="account-badges">
-              ${acc.valid ? '<span class="badge-valid">✔ Valid</span>' : ''}
-              ${acc.proxy ? '<span class="badge-proxy">🌐 Proxy</span>' : ''}
+              ${acc.valid ? '<span class="badge-valid">✔ Валиден</span>' : ''}
+              ${acc.proxy ? '<span class="badge-proxy">🌐 Прокси</span>' : ''}
             </div>
           </div>
         `;
@@ -1544,7 +1544,7 @@
     }
 
     async function refreshAccounts() {
-      appendLog("INFO", "Refreshing accounts & syncing with Firebase Realtime Database...");
+      appendLog("ИНФО", "Обновление списка аккаунтов и синхронизация с Firebase Realtime Database...");
       await loadFromFirebase();
       renderAccounts();
     }
@@ -1566,12 +1566,12 @@
       document.getElementById("activeModuleLabel").textContent = `${tag}: ${name}`;
 
       document.getElementById("executionPanel").scrollIntoView({ behavior: "smooth" });
-      appendLog("INFO", `Loaded ${tag} (${name}) Module`);
+      appendLog("ИНФО", `Загружен модуль ${tag} (${name})`);
     }
 
     function getTimestamp() {
       const now = new Date();
-      return now.toLocaleTimeString('en-US', { hour12: true });
+      return now.toLocaleTimeString('ru-RU', { hour12: false });
     }
 
     function appendLog(type, text, colorClass = "") {
@@ -1582,7 +1582,7 @@
       if (type === "RAW") {
         line.innerHTML = `<span class="${colorClass || 'log-dim'}">${text}</span>`;
       } else {
-        const badgeColor = type === "OK" ? "log-ok" : type === "WARN" ? "log-warn" : "log-info";
+        const badgeColor = type === "ОК" ? "log-ok" : type === "ПРЕД" ? "log-warn" : "log-info";
         line.innerHTML = `<span class="log-time">[${getTimestamp()}]</span> <span class="${badgeColor}">[${type}]</span> <span class="${colorClass || 'log-dim'}">${text}</span>`;
       }
 
@@ -1593,12 +1593,12 @@
     function initBootLogs() {
       const box = document.getElementById("terminalBox");
       box.innerHTML = "";
-      appendLog("INFO", "Telegram Solutions initialized");
-      appendLog("INFO", `Firebase DB: ${FIREBASE_DB_URL}`);
-      appendLog("OK", "Connected to backend", "log-ok");
-      appendLog("INFO", "Loaded 21 modules");
-      appendLog("INFO", `Loaded ${accounts.length} accounts`);
-      appendLog("INFO", "Selected M12: MASS REPORTER - ADVANCED");
+      appendLog("ИНФО", "Telegram Solutions инициализирован");
+      appendLog("ИНФО", `База данных Firebase: ${FIREBASE_DB_URL}`);
+      appendLog("ОК", "Подключено к бэкенду", "log-ok");
+      appendLog("ИНФО", "Загружен 21 модуль");
+      appendLog("ИНФО", `Загружено аккаунтов: ${accounts.length}`);
+      appendLog("ИНФО", "Выбран M12: МАССОВЫЕ ЖАЛОБЫ — ПРОДВИНУТЫЙ");
     }
 
     let isRunning = false;
@@ -1613,14 +1613,14 @@
     async function startModule() {
       const selectedAccounts = accounts.filter(a => a.selected);
       if (selectedAccounts.length === 0) {
-        alert("Please select at least 1 account first!");
+        alert("Пожалуйста, выберите хотя бы 1 аккаунт!");
         return;
       }
 
       const targetsRaw = document.getElementById("reportTargets").value.trim();
       const targets = targetsRaw.split("\n").map(t => t.trim()).filter(Boolean);
       if (targets.length === 0) {
-        alert("Please enter at least one target!");
+        alert("Пожалуйста, укажите хотя бы одну цель!");
         return;
       }
 
@@ -1637,7 +1637,7 @@
 
       const banner = document.getElementById("workerBanner");
       banner.style.display = "block";
-      banner.textContent = `Running ${activeAccounts.length} Session(s) via Render Backend...`;
+      banner.textContent = `Выполнение через бэкенд Render: сессий ${activeAccounts.length}...`;
 
       let secondsElapsed = 0;
       document.getElementById("statProcessed").textContent = "0";
@@ -1645,14 +1645,14 @@
       document.getElementById("statFailed").textContent = "0";
       document.getElementById("statRuntime").textContent = "00:00";
       document.getElementById("progressFill").style.width = "20%";
-      document.getElementById("progressText").textContent = "Executing...";
+      document.getElementById("progressText").textContent = "Выполнение...";
 
       timerInterval = setInterval(() => {
         secondsElapsed++;
         document.getElementById("statRuntime").textContent = formatTime(secondsElapsed);
       }, 1000);
 
-      appendLog("INFO", `Executing module [${currentModuleId}] across ${activeAccounts.length} session(s)...`);
+      appendLog("ИНФО", `Запуск модуля [${currentModuleId}] для сессий: ${activeAccounts.length}...`);
 
       try {
         const res = await fetch("/api/execute", {
@@ -1664,20 +1664,21 @@
             targets: targets,
             reason: reason,
             message: reportMessage,
-            delay: delaySec
+            delay: delaySec,
+            max_concurrent: maxConcurrent
           })
         });
 
         const data = await res.json();
         if (!res.ok || !data.ok) {
-          appendLog("WARN", data.error || "Execution failed on backend", "log-warn");
+          appendLog("ПРЕД", data.error || "Ошибка выполнения на сервере", "log-warn");
           stopModule();
           return;
         }
 
         (data.results || []).forEach(r => {
           (r.logs || []).forEach(line => {
-            appendLog("INFO", line);
+            appendLog("ИНФО", line);
           });
         });
 
@@ -1697,9 +1698,9 @@
         document.getElementById("btnStart").disabled = false;
         document.getElementById("btnStop").disabled = true;
         document.getElementById("btnStop").classList.remove("active");
-        appendLog("OK", `DONE: ${sent} sent | ${failed} failed`, "log-ok");
+        appendLog("ОК", `ЗАВЕРШЕНО: отправлено ${sent} | ошибок ${failed}`, "log-ok");
       } catch (err) {
-        appendLog("WARN", `Backend request error: ${err.message}`, "log-warn");
+        appendLog("ПРЕД", `Ошибка запроса к бэкенду: ${err.message}`, "log-warn");
         stopModule();
       }
     }
@@ -1713,7 +1714,7 @@
       document.getElementById("btnStart").disabled = false;
       document.getElementById("btnStop").disabled = true;
       document.getElementById("btnStop").classList.remove("active");
-      appendLog("WARN", "Module execution stopped.", "log-warn");
+      appendLog("ПРЕД", "Выполнение модуля остановлено.", "log-warn");
     }
 
     loadInitialState();
