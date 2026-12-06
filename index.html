@@ -250,7 +250,7 @@
     }
 
     .admin-acc-list {
-      max-height: 185px;
+      max-height: 210px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -283,18 +283,6 @@
 
     .btn-remove-acc:hover {
       background: rgba(239, 68, 68, 0.32);
-    }
-
-    .btn-save-env {
-      background: linear-gradient(90deg, #059669, #10b981);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 9px 16px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      align-self: flex-start;
     }
 
     .container {
@@ -849,7 +837,7 @@
     </div>
   </header>
 
-  <!-- Admin Modal -->
+  <!-- Admin Modal (Accounts & Sessions Only) -->
   <div class="modal-backdrop" id="adminModal" onclick="handleBackdropClick(event)">
     <div class="modal-card">
       <div class="modal-header">
@@ -857,7 +845,6 @@
         <button class="btn-close-modal" onclick="closeAdminModal()">✕</button>
       </div>
 
-      <!-- Account Number & Session Add/Remove -->
       <div class="admin-section">
         <div class="admin-sec-title">
           <span>📱 Accounts & Sessions (Add / Remove)</span>
@@ -876,7 +863,7 @@
             type="text"
             class="form-control"
             id="newAccountSession"
-            placeholder="StringSession (optional if global set)"
+            placeholder="StringSession (optional if set in Render Env)"
           />
           <button class="btn-add-acc" onclick="addAdminAccount()">+ Add</button>
         </div>
@@ -892,45 +879,6 @@
         </div>
 
         <div class="admin-acc-list" id="adminAccountList"></div>
-      </div>
-
-      <!-- Environment Variables -->
-      <div class="admin-section">
-        <div class="admin-sec-title">
-          <span>🔐 Environment Variables</span>
-          <span class="db-tag">my-solutions-124d4</span>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">TG_API_ID</label>
-          <input
-            type="text"
-            class="form-control"
-            id="envApiId"
-            placeholder="Enter TG_API_ID"
-          />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">TG_API_HASH</label>
-          <input
-            type="password"
-            class="form-control"
-            id="envApiHash"
-            placeholder="Enter TG_API_HASH"
-          />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">TG_SESSION_STRING</label>
-          <textarea
-            class="form-control"
-            id="envSessionString"
-            placeholder="Enter default TG_SESSION_STRING"
-          ></textarea>
-        </div>
-
-        <button class="btn-save-env" onclick="saveEnvironmentVariables()">💾 Save Env & Sync Firebase</button>
       </div>
     </div>
   </div>
@@ -1334,20 +1282,13 @@
 
   <script>
     const FIREBASE_DB_URL = "https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app";
-    const STORAGE_ACCOUNTS_KEY = "tg_solutions_accounts_v2";
-    const STORAGE_ENV_KEY = "tg_solutions_env_v2";
+    const STORAGE_ACCOUNTS_KEY = "tg_solutions_accounts_v3";
 
     let accounts = [];
-    let envVars = {
-      TG_API_ID: "",
-      TG_API_HASH: "",
-      TG_SESSION_STRING: ""
-    };
 
     function saveLocalState() {
       try {
         localStorage.setItem(STORAGE_ACCOUNTS_KEY, JSON.stringify(accounts));
-        localStorage.setItem(STORAGE_ENV_KEY, JSON.stringify(envVars));
       } catch (e) {}
     }
 
@@ -1366,11 +1307,7 @@
 
     async function loadFromFirebase() {
       try {
-        const [accRes, envRes] = await Promise.all([
-          fetch(`${FIREBASE_DB_URL}/accounts.json`),
-          fetch(`${FIREBASE_DB_URL}/env_vars.json`)
-        ]);
-
+        const accRes = await fetch(`${FIREBASE_DB_URL}/accounts.json`);
         if (accRes.ok) {
           const fbAccounts = await accRes.json();
           if (Array.isArray(fbAccounts)) {
@@ -1387,49 +1324,23 @@
             renderAdminAccountList();
           }
         }
-
-        if (envRes.ok) {
-          const fbEnv = await envRes.json();
-          if (fbEnv && typeof fbEnv === "object") {
-            envVars = {
-              TG_API_ID: fbEnv.TG_API_ID || "",
-              TG_API_HASH: fbEnv.TG_API_HASH || "",
-              TG_SESSION_STRING: fbEnv.TG_SESSION_STRING || ""
-            };
-            saveLocalState();
-            fillEnvInputs();
-          }
-        }
       } catch (err) {}
     }
 
     function loadInitialState() {
       try {
         const savedAcc = localStorage.getItem(STORAGE_ACCOUNTS_KEY);
-        const savedEnv = localStorage.getItem(STORAGE_ENV_KEY);
         if (savedAcc) {
           const parsed = JSON.parse(savedAcc);
           if (Array.isArray(parsed)) {
             accounts = parsed.map((a, idx) => ({ ...a, id: idx }));
           }
         }
-        if (savedEnv) {
-          const parsedEnv = JSON.parse(savedEnv);
-          envVars = { ...envVars, ...parsedEnv };
-        }
       } catch (e) {}
-      fillEnvInputs();
-    }
-
-    function fillEnvInputs() {
-      document.getElementById("envApiId").value = envVars.TG_API_ID || "";
-      document.getElementById("envApiHash").value = envVars.TG_API_HASH || "";
-      document.getElementById("envSessionString").value = envVars.TG_SESSION_STRING || "";
     }
 
     function openAdminModal() {
       renderAdminAccountList();
-      fillEnvInputs();
       document.getElementById("adminModal").classList.add("open");
     }
 
@@ -1460,8 +1371,8 @@
         row.innerHTML = `
           <div>
             <strong>${acc.phone}</strong>
-            <span style="color:${hasSess ? '#34d399' : '#f59e0b'};font-size:11px;margin-left:8px;">
-              ${hasSess ? "Session Ready" : "No Own Session (uses default)"}
+            <span style="color:${hasSess ? '#34d399' : '#38bdf8'};font-size:11px;margin-left:8px;">
+              ${hasSess ? "Session Ready" : "Uses Render Env Session"}
             </span>
           </div>
           <button class="btn-remove-acc" onclick="removeAdminAccount(${idx})">Remove</button>
@@ -1497,7 +1408,7 @@
       renderAccounts();
       renderAdminAccountList();
       const synced = await syncToFirebase("accounts", accounts);
-      appendLog("OK", `Added account ${phone}${sessionString ? " with session" : ""}${synced ? " (Firebase synced)" : ""}`, "log-ok");
+      appendLog("OK", `Added account ${phone}${synced ? " (Firebase synced)" : ""}`, "log-ok");
     }
 
     async function bulkAddAccounts() {
@@ -1547,18 +1458,6 @@
       renderAdminAccountList();
       const synced = await syncToFirebase("accounts", accounts);
       appendLog("WARN", `Removed account ${removed.phone}${synced ? " (Firebase synced)" : ""}`, "log-warn");
-    }
-
-    async function saveEnvironmentVariables() {
-      envVars = {
-        TG_API_ID: document.getElementById("envApiId").value.trim(),
-        TG_API_HASH: document.getElementById("envApiHash").value.trim(),
-        TG_SESSION_STRING: document.getElementById("envSessionString").value.trim()
-      };
-      saveLocalState();
-      const synced = await syncToFirebase("env_vars", envVars);
-      appendLog("OK", `Saved Environment Variables (TG_API_ID, TG_API_HASH, TG_SESSION_STRING)${synced ? " to Firebase" : ""}`, "log-ok");
-      alert(synced ? "Environment Variables saved & synced with Firebase!" : "Environment Variables saved locally!");
     }
 
     function populateAdditionalReasons() {
@@ -1738,7 +1637,7 @@
 
       const banner = document.getElementById("workerBanner");
       banner.style.display = "block";
-      banner.textContent = `Running ${activeAccounts.length} Session(s) via Backend...`;
+      banner.textContent = `Running ${activeAccounts.length} Session(s) via Render Backend...`;
 
       let secondsElapsed = 0;
       document.getElementById("statProcessed").textContent = "0";
@@ -1765,8 +1664,7 @@
             targets: targets,
             reason: reason,
             message: reportMessage,
-            delay: delaySec,
-            env_vars: envVars
+            delay: delaySec
           })
         });
 
