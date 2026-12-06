@@ -158,7 +158,7 @@
 
     .modal-card {
       width: 100%;
-      max-width: 680px;
+      max-width: 720px;
       max-height: 90vh;
       overflow-y: auto;
       background: var(--bg-card);
@@ -233,23 +233,9 @@
 
     .add-acc-row {
       display: grid;
-      grid-template-columns: 1fr auto auto auto;
+      grid-template-columns: 1fr 1.4fr auto;
       gap: 8px;
       align-items: center;
-    }
-
-    .check-inline {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 12px;
-      color: var(--text-muted);
-      background: var(--bg-input);
-      border: 1px solid var(--border-subtle);
-      padding: 8px 10px;
-      border-radius: 8px;
-      cursor: pointer;
-      user-select: none;
     }
 
     .btn-add-acc {
@@ -264,7 +250,7 @@
     }
 
     .admin-acc-list {
-      max-height: 175px;
+      max-height: 185px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -681,6 +667,7 @@
       align-items: center;
       gap: 12px;
       margin-bottom: 20px;
+      flex-wrap: wrap;
     }
 
     .btn-start {
@@ -857,12 +844,12 @@
       <button class="btn-admin-mini" onclick="openAdminModal()">🛡️ Admin</button>
       <div class="status-pill">
         <span class="status-dot"></span>
-        <span>Connected</span>
+        <span id="connectionStatusText">Connected</span>
       </div>
     </div>
   </header>
 
-  <!-- Admin Modal (Accounts Add/Remove & Environment Variables) -->
+  <!-- Admin Modal -->
   <div class="modal-backdrop" id="adminModal" onclick="handleBackdropClick(event)">
     <div class="modal-card">
       <div class="modal-header">
@@ -870,10 +857,10 @@
         <button class="btn-close-modal" onclick="closeAdminModal()">✕</button>
       </div>
 
-      <!-- Account Number Add & Remove -->
+      <!-- Account Number & Session Add/Remove -->
       <div class="admin-section">
         <div class="admin-sec-title">
-          <span>📱 Account Numbers (Add / Remove)</span>
+          <span>📱 Accounts & Sessions (Add / Remove)</span>
           <span class="db-tag">Firebase RTDB Synced</span>
         </div>
 
@@ -882,16 +869,26 @@
             type="text"
             class="form-control"
             id="newAccountInput"
-            placeholder="Enter account number (e.g. 8801712345678)"
+            placeholder="Phone / ID (e.g. 8801712345678)"
             onkeydown="if(event.key==='Enter') addAdminAccount()"
           />
-          <label class="check-inline">
-            <input type="checkbox" id="newAccountProxy" checked /> Proxy
-          </label>
-          <label class="check-inline">
-            <input type="checkbox" id="newAccountValid" checked /> Valid
-          </label>
+          <input
+            type="text"
+            class="form-control"
+            id="newAccountSession"
+            placeholder="StringSession (optional if global set)"
+          />
           <button class="btn-add-acc" onclick="addAdminAccount()">+ Add</button>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">📥 Bulk Add Sessions (One per line: phone | session_string)</label>
+          <textarea
+            class="form-control"
+            id="bulkSessionsInput"
+            placeholder="8801711111111 | 1AgAOMTQ3LjE...&#10;8801722222222 | 1AgAOMTQ3LjE..."
+          ></textarea>
+          <button class="btn-sm cyan" style="align-self:flex-start;" onclick="bulkAddAccounts()">📥 Import All Sessions</button>
         </div>
 
         <div class="admin-acc-list" id="adminAccountList"></div>
@@ -929,7 +926,7 @@
           <textarea
             class="form-control"
             id="envSessionString"
-            placeholder="Enter TG_SESSION_STRING"
+            placeholder="Enter default TG_SESSION_STRING"
           ></textarea>
         </div>
 
@@ -1001,7 +998,6 @@
 
     <!-- Modules Categories (Row 1) -->
     <section class="categories-grid">
-      <!-- Mass Mailings -->
       <div class="category-box">
         <div class="category-title">✉️ Mass Mailings</div>
         <div class="module-item" data-mod="mass_dm_user" onclick="selectModule(this)">
@@ -1027,7 +1023,6 @@
         </div>
       </div>
 
-      <!-- Group Management -->
       <div class="category-box">
         <div class="category-title">👥 Group Management</div>
         <div class="module-item" data-mod="join_groups" onclick="selectModule(this)">
@@ -1060,7 +1055,6 @@
         </div>
       </div>
 
-      <!-- Account Management -->
       <div class="category-box">
         <div class="category-title">🛡️ Account Management</div>
         <div class="module-item" data-mod="account_warmup" onclick="selectModule(this)">
@@ -1131,7 +1125,6 @@
 
     <!-- Modules Categories (Row 2) -->
     <section class="categories-grid">
-      <!-- Contact Management -->
       <div class="category-box">
         <div class="category-title">📇 Contact Management</div>
         <div class="module-item" data-mod="add_contacts" onclick="selectModule(this)">
@@ -1150,7 +1143,6 @@
         </div>
       </div>
 
-      <!-- Message Management -->
       <div class="category-box">
         <div class="category-title">💬 Message Management</div>
         <div class="module-item" data-mod="delete_messages" onclick="selectModule(this)">
@@ -1162,7 +1154,6 @@
         </div>
       </div>
 
-      <!-- Data Scraping -->
       <div class="category-box">
         <div class="category-title">📊 Data Scraping</div>
         <div class="module-item" data-mod="member_scraper" onclick="selectModule(this)">
@@ -1174,7 +1165,6 @@
         </div>
       </div>
 
-      <!-- DM Management -->
       <div class="category-box">
         <div class="category-title">📥 DM Management</div>
         <div class="module-item" data-mod="dm_hub" onclick="selectModule(this)">
@@ -1197,7 +1187,6 @@
 
       <div id="moduleConfigForm">
         <div class="exec-grid">
-          <!-- Report Type -->
           <div class="form-group">
             <label class="form-label">🎯 Report Type <span style="color:#ef4444;">*</span></label>
             <select class="form-control" id="reportType">
@@ -1209,14 +1198,12 @@
             <span class="form-hint">Select what you want to report</span>
           </div>
 
-          <!-- Targets -->
           <div class="form-group">
             <label class="form-label">📌 Targets <span style="color:#ef4444;">*</span></label>
             <textarea class="form-control" id="reportTargets" placeholder="@targetchannel&#10;@targetusername&#10;https://t.me/channel/123">https://t.me/testttttttttttttttttttt1/3</textarea>
             <span class="form-hint">Enter targets (one per line)</span>
           </div>
 
-          <!-- Report Scope -->
           <div class="form-group">
             <label class="form-label">📋 Report Scope</label>
             <select class="form-control" id="reportScope">
@@ -1228,7 +1215,6 @@
             <span class="form-hint">What to include in the report</span>
           </div>
 
-          <!-- Report Reason -->
           <div class="form-group">
             <label class="form-label">⚠️ Report Reason</label>
             <select class="form-control" id="reportReason">
@@ -1269,38 +1255,33 @@
             <span class="form-hint">Select the main reason for reporting</span>
           </div>
 
-          <!-- Additional Reason 1 -->
           <div class="form-group">
             <label class="form-label">➕ Additional Reason 1 (Optional)</label>
             <select class="form-control" id="addReason1"></select>
             <span class="form-hint">Add another reason (optional)</span>
           </div>
 
-          <!-- Additional Reason 2 -->
           <div class="form-group">
             <label class="form-label">➕ Additional Reason 2 (Optional)</label>
             <select class="form-control" id="addReason2"></select>
             <span class="form-hint">Add another reason (optional)</span>
           </div>
 
-          <!-- Report Message -->
           <div class="form-group">
             <label class="form-label">📝 Report Message (Optional)</label>
             <textarea class="form-control" id="reportMessage" placeholder="Add extra details to your report...&#10;Example: This channel is selling fake documents.">Just Test</textarea>
             <span class="form-hint">Optional - adds context to reports</span>
           </div>
 
-          <!-- Delay Between Targets -->
           <div class="form-group">
             <label class="form-label">⏱️ Delay Between Targets (sec)</label>
             <input type="number" class="form-control" id="delaySec" value="1" min="0" max="300" />
             <span class="form-hint">Wait time between targets</span>
           </div>
 
-          <!-- Max Concurrent Accounts -->
           <div class="form-group">
             <label class="form-label">👥 Max Concurrent Accounts</label>
-            <input type="number" class="form-control" id="maxConcurrent" value="1" min="1" max="100" />
+            <input type="number" class="form-control" id="maxConcurrent" value="5" min="1" max="100" />
             <span class="form-hint">Accounts to run simultaneously</span>
           </div>
         </div>
@@ -1343,7 +1324,7 @@
       </div>
 
       <!-- Active Account Worker Banner -->
-      <div class="worker-banner" id="workerBanner">573007279858: 1</div>
+      <div class="worker-banner" id="workerBanner">Active Sessions Running</div>
 
       <!-- Live Console Terminal -->
       <div class="terminal-box" id="terminalBox"></div>
@@ -1352,17 +1333,9 @@
   </main>
 
   <script>
-    // Firebase Realtime Database Config
     const FIREBASE_DB_URL = "https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app";
-    const STORAGE_ACCOUNTS_KEY = "tg_solutions_accounts_v1";
-    const STORAGE_ENV_KEY = "tg_solutions_env_v1";
-
-    const defaultPhones = [
-      "573003946582", "573003984802", "573003990972", "573005783676",
-      "573003957024", "573007368019", "573007367282", "573007279858",
-      "573018918876", "573003990968", "573003939847", "573012730029",
-      "573018898511", "573003990508", "573035404424", "573017333693"
-    ];
+    const STORAGE_ACCOUNTS_KEY = "tg_solutions_accounts_v2";
+    const STORAGE_ENV_KEY = "tg_solutions_env_v2";
 
     let accounts = [];
     let envVars = {
@@ -1370,23 +1343,6 @@
       TG_API_HASH: "",
       TG_SESSION_STRING: ""
     };
-
-    function buildDefaultAccounts() {
-      const list = [];
-      for (let i = 0; i < 66; i++) {
-        const phone = i < defaultPhones.length
-          ? defaultPhones[i]
-          : "5730" + Math.floor(10000000 + Math.random() * 89999999);
-        list.push({
-          id: i,
-          phone: phone,
-          valid: true,
-          proxy: true,
-          selected: phone === "573007279858"
-        });
-      }
-      return list;
-    }
 
     function saveLocalState() {
       try {
@@ -1417,14 +1373,15 @@
 
         if (accRes.ok) {
           const fbAccounts = await accRes.json();
-          if (Array.isArray(fbAccounts) && fbAccounts.length > 0) {
+          if (Array.isArray(fbAccounts)) {
             accounts = fbAccounts.map((a, idx) => ({
               id: idx,
-              phone: String(a.phone),
+              phone: String(a.phone || ""),
+              session_string: String(a.session_string || ""),
               valid: a.valid !== false,
               proxy: a.proxy !== false,
               selected: Boolean(a.selected)
-            }));
+            })).filter(a => a.phone);
             saveLocalState();
             renderAccounts();
             renderAdminAccountList();
@@ -1461,10 +1418,6 @@
           envVars = { ...envVars, ...parsedEnv };
         }
       } catch (e) {}
-
-      if (accounts.length === 0) {
-        accounts = buildDefaultAccounts();
-      }
       fillEnvInputs();
     }
 
@@ -1474,7 +1427,6 @@
       document.getElementById("envSessionString").value = envVars.TG_SESSION_STRING || "";
     }
 
-    // Admin Modal Controls
     function openAdminModal() {
       renderAdminAccountList();
       fillEnvInputs();
@@ -1497,18 +1449,19 @@
       container.innerHTML = "";
 
       if (accounts.length === 0) {
-        container.innerHTML = `<div style="color:var(--text-muted);font-size:12px;padding:6px;">No accounts found. Add a number above.</div>`;
+        container.innerHTML = `<div style="color:var(--text-muted);font-size:12px;padding:6px;">No accounts added yet. Add numbers or import sessions above.</div>`;
         return;
       }
 
       accounts.forEach((acc, idx) => {
         const row = document.createElement("div");
         row.className = "admin-acc-item";
+        const hasSess = Boolean((acc.session_string || "").trim());
         row.innerHTML = `
           <div>
             <strong>${acc.phone}</strong>
-            <span style="color:var(--text-muted);font-size:11px;margin-left:8px;">
-              ${acc.valid ? "Valid" : "Invalid"} • ${acc.proxy ? "Proxy" : "No Proxy"}
+            <span style="color:${hasSess ? '#34d399' : '#f59e0b'};font-size:11px;margin-left:8px;">
+              ${hasSess ? "Session Ready" : "No Own Session (uses default)"}
             </span>
           </div>
           <button class="btn-remove-acc" onclick="removeAdminAccount(${idx})">Remove</button>
@@ -1519,30 +1472,68 @@
 
     async function addAdminAccount() {
       const input = document.getElementById("newAccountInput");
+      const sessInput = document.getElementById("newAccountSession");
       const phone = input.value.trim();
+      const sessionString = sessInput.value.trim();
+
       if (!phone) {
         alert("Please enter an account number!");
         return;
       }
 
-      const proxy = document.getElementById("newAccountProxy").checked;
-      const valid = document.getElementById("newAccountValid").checked;
-
       accounts.unshift({
         id: 0,
         phone: phone,
-        valid: valid,
-        proxy: proxy,
+        session_string: sessionString,
+        valid: true,
+        proxy: true,
         selected: true
       });
       accounts = accounts.map((a, i) => ({ ...a, id: i }));
 
       input.value = "";
+      sessInput.value = "";
       saveLocalState();
       renderAccounts();
       renderAdminAccountList();
       const synced = await syncToFirebase("accounts", accounts);
-      appendLog("OK", `Added account ${phone}${synced ? " (Firebase synced)" : ""}`, "log-ok");
+      appendLog("OK", `Added account ${phone}${sessionString ? " with session" : ""}${synced ? " (Firebase synced)" : ""}`, "log-ok");
+    }
+
+    async function bulkAddAccounts() {
+      const raw = document.getElementById("bulkSessionsInput").value.trim();
+      if (!raw) {
+        alert("Paste phone | session_string lines first!");
+        return;
+      }
+
+      const lines = raw.split("\n").map(l => l.trim()).filter(Boolean);
+      let addedCount = 0;
+
+      lines.forEach(line => {
+        const parts = line.split("|");
+        const phone = (parts[0] || "").trim();
+        const sessionString = (parts[1] || "").trim();
+        if (phone) {
+          accounts.unshift({
+            id: 0,
+            phone: phone,
+            session_string: sessionString,
+            valid: true,
+            proxy: true,
+            selected: true
+          });
+          addedCount++;
+        }
+      });
+
+      accounts = accounts.map((a, i) => ({ ...a, id: i }));
+      document.getElementById("bulkSessionsInput").value = "";
+      saveLocalState();
+      renderAccounts();
+      renderAdminAccountList();
+      const synced = await syncToFirebase("accounts", accounts);
+      appendLog("OK", `Imported ${addedCount} session account(s)${synced ? " & synced to Firebase" : ""}`, "log-ok");
     }
 
     async function removeAdminAccount(index) {
@@ -1570,7 +1561,6 @@
       alert(synced ? "Environment Variables saved & synced with Firebase!" : "Environment Variables saved locally!");
     }
 
-    // Populate Additional Reason 1 & 2 from main Report Reason options
     function populateAdditionalReasons() {
       const mainSelect = document.getElementById("reportReason");
       const r1 = document.getElementById("addReason1");
@@ -1706,7 +1696,6 @@
       box.innerHTML = "";
       appendLog("INFO", "Telegram Solutions initialized");
       appendLog("INFO", `Firebase DB: ${FIREBASE_DB_URL}`);
-      appendLog("OK", "New client connected", "log-ok");
       appendLog("OK", "Connected to backend", "log-ok");
       appendLog("INFO", "Loaded 21 modules");
       appendLog("INFO", `Loaded ${accounts.length} accounts`);
@@ -1715,7 +1704,6 @@
 
     let isRunning = false;
     let timerInterval = null;
-    let executionTimers = [];
 
     function formatTime(sec) {
       const m = String(Math.floor(sec / 60)).padStart(2, "0");
@@ -1723,7 +1711,7 @@
       return `${m}:${s}`;
     }
 
-    function startModule() {
+    async function startModule() {
       const selectedAccounts = accounts.filter(a => a.selected);
       if (selectedAccounts.length === 0) {
         alert("Please select at least 1 account first!");
@@ -1737,12 +1725,10 @@
         return;
       }
 
-      const reportType = document.getElementById("reportType").value;
       const reason = document.getElementById("reportReason").value;
-      const addR1 = document.getElementById("addReason1").value;
-      const addR2 = document.getElementById("addReason2").value;
-      const delaySec = Math.max(1, parseInt(document.getElementById("delaySec").value || "1", 10));
-      const maxConcurrent = Math.max(1, parseInt(document.getElementById("maxConcurrent").value || "1", 10));
+      const reportMessage = document.getElementById("reportMessage").value.trim();
+      const delaySec = Math.max(0, parseInt(document.getElementById("delaySec").value || "1", 10));
+      const maxConcurrent = Math.max(1, parseInt(document.getElementById("maxConcurrent").value || "5", 10));
       const activeAccounts = selectedAccounts.slice(0, maxConcurrent);
 
       isRunning = true;
@@ -1750,117 +1736,86 @@
       document.getElementById("btnStop").disabled = false;
       document.getElementById("btnStop").classList.add("active");
 
-      let processed = 0;
-      let success = 0;
-      let failed = 0;
-      let secondsElapsed = 0;
+      const banner = document.getElementById("workerBanner");
+      banner.style.display = "block";
+      banner.textContent = `Running ${activeAccounts.length} Session(s) via Backend...`;
 
+      let secondsElapsed = 0;
       document.getElementById("statProcessed").textContent = "0";
       document.getElementById("statSuccess").textContent = "0";
       document.getElementById("statFailed").textContent = "0";
       document.getElementById("statRuntime").textContent = "00:00";
-      document.getElementById("progressFill").style.width = "0%";
-      document.getElementById("progressText").textContent = "0%";
-
-      const banner = document.getElementById("workerBanner");
-      banner.style.display = "none";
+      document.getElementById("progressFill").style.width = "20%";
+      document.getElementById("progressText").textContent = "Executing...";
 
       timerInterval = setInterval(() => {
         secondsElapsed++;
         document.getElementById("statRuntime").textContent = formatTime(secondsElapsed);
       }, 1000);
 
-      const modeCode = reportType === "Specific Message Link"
-        ? "specific_message"
-        : reportType.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+      appendLog("INFO", `Executing module [${currentModuleId}] across ${activeAccounts.length} session(s)...`);
 
-      appendLog("OK", "GUI configuration processed successfully", "log-ok");
-      appendLog("INFO", "Executing module function...");
-      appendLog("RAW", "============================================================", "log-dim");
-      appendLog("INFO", "MASS REPORTER v2");
-      appendLog("RAW", "============================================================", "log-dim");
-      appendLog("INFO", `[MODE] ${modeCode}`);
-      appendLog("INFO", `[TARGETS] ${targets.length}`);
-      appendLog("INFO", `[REASON] ${reason.toLowerCase()}`);
-      if (addR1 !== "None") appendLog("INFO", `[ADD_REASON_1] ${addR1.toLowerCase()}`);
-      if (addR2 !== "None") appendLog("INFO", `[ADD_REASON_2] ${addR2.toLowerCase()}`);
-      appendLog("INFO", `[ACCOUNTS] ${activeAccounts.length}`);
-      appendLog("RAW", "============================================================", "log-dim");
-
-      const totalSteps = activeAccounts.length * targets.length;
-      let stepDelay = 500;
-
-      activeAccounts.forEach((acc) => {
-        const t1 = setTimeout(() => {
-          if (!isRunning) return;
-          appendLog("INFO", `[${acc.phone}] Connected`);
-        }, stepDelay);
-        executionTimers.push(t1);
-        stepDelay += 450;
-
-        targets.forEach((target, idx) => {
-          const t2 = setTimeout(() => {
-            if (!isRunning) return;
-            appendLog("INFO", `[${acc.phone}] [1/${targets.length}] ${target}`);
-            appendLog("INFO", `[${acc.phone}] Reporting message #${idx + 1}`);
-          }, stepDelay);
-          executionTimers.push(t2);
-
-          stepDelay += delaySec * 700;
-
-          const t3 = setTimeout(() => {
-            if (!isRunning) return;
-            processed++;
-            success++;
-
-            document.getElementById("statProcessed").textContent = processed;
-            document.getElementById("statSuccess").textContent = success;
-
-            const pct = Math.round((processed / totalSteps) * 100);
-            document.getElementById("progressFill").style.width = pct + "%";
-            document.getElementById("progressText").textContent = pct + "%";
-
-            banner.style.display = "block";
-            banner.textContent = `${acc.phone}: ${success}`;
-
-            appendLog("OK", `[${acc.phone}] Reported - ${reason.toLowerCase()}`, "log-ok");
-            appendLog("INFO", `[${acc.phone}] 1 sent, 0 failed`);
-
-            if (processed === totalSteps) {
-              finishModule(success, failed);
-            }
-          }, stepDelay);
-          executionTimers.push(t3);
-          stepDelay += 350;
+      try {
+        const res = await fetch("/api/execute", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            module: currentModuleId,
+            accounts: activeAccounts,
+            targets: targets,
+            reason: reason,
+            message: reportMessage,
+            delay: delaySec,
+            env_vars: envVars
+          })
         });
-      });
-    }
 
-    function finishModule(success, failed) {
-      clearInterval(timerInterval);
-      isRunning = false;
-      document.getElementById("btnStart").disabled = false;
-      document.getElementById("btnStop").disabled = true;
-      document.getElementById("btnStop").classList.remove("active");
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          appendLog("WARN", data.error || "Execution failed on backend", "log-warn");
+          stopModule();
+          return;
+        }
 
-      appendLog("RAW", "============================================================", "log-dim");
-      appendLog("INFO", `DONE: ${success} sent | ${failed} failed`);
-      appendLog("RAW", "============================================================", "log-dim");
-      appendLog("OK", "Module completed successfully!", "log-ok");
-      appendLog("OK", "Module completed", "log-ok");
+        (data.results || []).forEach(r => {
+          (r.logs || []).forEach(line => {
+            appendLog("INFO", line);
+          });
+        });
+
+        const sent = data.total_sent || 0;
+        const failed = data.total_failed || 0;
+        const processed = sent + failed;
+
+        document.getElementById("statProcessed").textContent = processed;
+        document.getElementById("statSuccess").textContent = sent;
+        document.getElementById("statFailed").textContent = failed;
+        document.getElementById("progressFill").style.width = "100%";
+        document.getElementById("progressText").textContent = "100%";
+
+        clearInterval(timerInterval);
+        isRunning = false;
+        banner.style.display = "none";
+        document.getElementById("btnStart").disabled = false;
+        document.getElementById("btnStop").disabled = true;
+        document.getElementById("btnStop").classList.remove("active");
+        appendLog("OK", `DONE: ${sent} sent | ${failed} failed`, "log-ok");
+      } catch (err) {
+        appendLog("WARN", `Backend request error: ${err.message}`, "log-warn");
+        stopModule();
+      }
     }
 
     function stopModule() {
-      if (!isRunning) return;
+      if (!isRunning && !timerInterval) return;
       isRunning = false;
       clearInterval(timerInterval);
-      executionTimers.forEach(id => clearTimeout(id));
-      executionTimers = [];
-
+      timerInterval = null;
+      document.getElementById("workerBanner").style.display = "none";
       document.getElementById("btnStart").disabled = false;
       document.getElementById("btnStop").disabled = true;
       document.getElementById("btnStop").classList.remove("active");
-      appendLog("WARN", "Module execution stopped by user.", "log-warn");
+      appendLog("WARN", "Module execution stopped.", "log-warn");
     }
 
     loadInitialState();
