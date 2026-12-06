@@ -17,9 +17,9 @@ from telethon.tl.types import (
     InputReportReasonOther,
 )
 
-# Инициализация приложения Flask
-приложение = Flask(__name__)
-CORS(приложение)
+# Инициализация приложения Flask (Gunicorn ищет атрибут 'app')
+app = Flask(__name__)
+CORS(app)
 
 URL_БАЗЫ_FIREBASE = "https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app"
 
@@ -175,12 +175,12 @@ async def выполнить_пакет_сессий(
     return все_результаты
 
 
-@приложение.route("/")
+@app.route("/")
 def главная_страница():
     return send_from_directory(".", "index.html")
 
 
-@приложение.route("/api/status", methods=["GET"])
+@app.route("/api/status", methods=["GET"])
 def статус_апи():
     api_id = os.environ.get("TG_API_ID")
     api_hash = os.environ.get("TG_API_HASH")
@@ -193,7 +193,7 @@ def статус_апи():
     })
 
 
-@приложение.route("/api/execute", methods=["POST"])
+@app.route("/api/execute", methods=["POST"])
 def выполнить_модуль_апи():
     данные = request.get_json(silent=True) or {}
 
@@ -272,4 +272,4 @@ def выполнить_модуль_апи():
 
 if __name__ == "__main__":
     порт = int(os.environ.get("PORT", 10000))
-    приложение.run(host="0.0.0.0", port=порт)
+    app.run(host="0.0.0.0", port=порт)
