@@ -17,7 +17,6 @@ from telethon.tl.types import (
     InputReportReasonOther,
 )
 
-# Инициализация приложения Flask (Gunicorn ищет атрибут 'app')
 app = Flask(__name__)
 CORS(app)
 
@@ -37,9 +36,16 @@ URL_БАЗЫ_FIREBASE = "https://my-solutions-124d4-default-rtdb.asia-southeast1
 
 def получить_аккаунты_из_firebase():
     try:
-        ответ = requests.get(f"{URL_БАЗЫ_FIREBASE}/accounts.json", timeout=10).json() or []
-        return ответ if isinstance(ответ, list) else []
-    except Exception:
+        resp = requests.get(f"{URL_БАЗЫ_FIREBASE}/accounts.json", timeout=10)
+        resp.raise_for_status()
+        ответ = resp.json()
+        if isinstance(ответ, list):
+            return [a for a in ответ if isinstance(a, dict)]
+        if isinstance(ответ, dict):
+            return [a for a in ответ.values() if isinstance(a, dict)]
+        return []
+    except Exception as e:
+        print(f"[FIREBASE ERROR] {type(e).__name__}: {e}", flush=True)
         return []
 
 
@@ -61,6 +67,28 @@ def очистить_имя_цели(цель: str) -> str:
     return очищенная
 
 
+def собрать_прокси(объект_аккаунта: dict):
+    хост = (объект_аккаунта.get("proxy_host") or "").strip()
+    порт_raw = объект_аккаунта.get("proxy_port")
+    if not хост or not порт_raw:
+        return None
+
+    try:
+        порт = int(порт_raw)
+    except ValueError:
+        return None
+
+    тип = (объект_аккаунта.get("proxy_type") or "socks5").strip().lower()
+    пользователь = (объект_аккаунта.get("proxy_user") or "").strip() or None
+    пароль = (объект_аккаунта.get("proxy_pass") or "").strip() or None
+
+    if "http" in тип:
+        return ("http", хост, порт, True, пользователь, пароль)
+    if "socks4" in тип:
+        return ("socks4", хост, порт, True, пользователь, пароль)
+    return ("socks5", хост, порт, True, пользователь, пароль)
+
+
 async def выполнить_задачу_одной_сессии(
     api_id,
     api_hash,
@@ -72,33 +100,46 @@ async def выполнить_задачу_одной_сессии(
 ):
     телефон = str(объект_аккаунта.get("phone", "Аккаунт"))
     строка_сессии = (объект_аккаунта.get("session_string") or "").strip()
+    прокси = собрать_прокси(объект_аккаунта)
     журнал_аккаунта = []
     отправлено = 0
     ошибок = 0
 
     if not строка_сессии:
+        msg = f"[{телефон}] Не найдена строка сессии"
+        print(f"[SESSION ERROR] {msg}", flush=True)
         return {
             "phone": телефон,
             "connected": False,
             "sent": 0,
             "failed": len(список_целей),
-            "logs": [f"[{телефон}] Не найдена строка сессии (укажите TG_SESSION_STRING в Render Env или session_string для аккаунта)"],
+            "logs": [msg],
         }
 
-    клиент = TelegramClient(StringSession(строка_сессии), int(api_id), api_hash)
+    клиент = TelegramClient(
+        StringSession(строка_сессии),
+        int(api_id),
+        api_hash,
+        proxy=прокси,
+    )
     try:
         await клиент.connect()
         if not await клиент.is_user_authorized():
             await клиент.disconnect()
+            msg = f"[{телефон}] Сессия не авторизована или устарела"
+            print(f"[AUTH ERROR] {msg}", flush=True)
             return {
                 "phone": телефон,
                 "connected": False,
                 "sent": 0,
                 "failed": len(список_целей),
-                "logs": [f"[{телефон}] Сессия не авторизована или устарела"],
+                "logs": [msg],
             }
 
-        журнал_аккаунта.append(f"[{телефон}] Подключено")
+        режим_сети = f"прокси {прокси[0]}://{прокси[1]}:{прокси[2]}" if прокси else "прямое подключение"
+        журнал_аккаунта.append(f"[{телефон}] Подключено ({режим_сети})")
+        print(f"[CONNECTED] {телефон} via {режим_сети}", flush=True)
+
         объект_причины = сопоставить_причину(текст_причины)
 
         for индекс, цель in enumerate(список_целей, start=1):
@@ -113,17 +154,23 @@ async def выполнить_задачу_одной_сессии(
                     )
                 )
                 отправлено += 1
-                журнал_аккаунта.append(f"[{телефон}] Жалоба отправлена — {текст_причины.lower()}")
+                ok_msg = f"[{телефон}] Жалоба отправлена — {текст_причины.lower()}"
+                журнал_аккаунта.append(ok_msg)
+                print(f"[REPORT OK] {ok_msg} -> {цель}", flush=True)
             except Exception as ошибка:
                 ошибок += 1
-                журнал_аккаунта.append(f"[{телефон}] Ошибка для {цель}: {str(ошибка)}")
+                err_msg = f"[{телефон}] Ошибка для {цель}: {type(ошибка).__name__}: {str(ошибка)}"
+                журнал_аккаунта.append(err_msg)
+                print(f"[REPORT ERR] {err_msg}", flush=True)
 
             if задержка_сек > 0 and индекс < len(список_целей):
                 await asyncio.sleep(задержка_сек)
 
     except Exception as ошибка:
         ошибок = len(список_целей)
-        журнал_аккаунта.append(f"[{телефон}] Ошибка подключения: {str(ошибка)}")
+        conn_msg = f"[{телефон}] Ошибка подключения: {type(ошибка).__name__}: {str(ошибка)}"
+        журнал_аккаунта.append(conn_msg)
+        print(f"[CONN ERR] {conn_msg}", flush=True)
     finally:
         try:
             await клиент.disconnect()
@@ -196,6 +243,13 @@ def статус_апи():
 @app.route("/api/execute", methods=["POST"])
 def выполнить_модуль_апи():
     данные = request.get_json(silent=True) or {}
+    модуль = (данные.get("module") or "mass_reporter").strip()
+
+    if модуль != "mass_reporter":
+        return jsonify({
+            "ok": False,
+            "error": f"Модуль '{модуль}' пока не реализован на сервере. Доступен 'mass_reporter' (M12).",
+        }), 400
 
     api_id = os.environ.get("TG_API_ID")
     api_hash = os.environ.get("TG_API_HASH")
@@ -218,6 +272,11 @@ def выполнить_модуль_апи():
             нормализованные_аккаунты.append({
                 "phone": аккаунт.get("phone", "Аккаунт"),
                 "session_string": сессия,
+                "proxy_type": аккаунт.get("proxy_type", ""),
+                "proxy_host": аккаунт.get("proxy_host", ""),
+                "proxy_port": аккаунт.get("proxy_port", ""),
+                "proxy_user": аккаунт.get("proxy_user", ""),
+                "proxy_pass": аккаунт.get("proxy_pass", ""),
             })
 
     if len(нормализованные_аккаунты) == 0 and резервная_сессия:
@@ -232,7 +291,7 @@ def выполнить_модуль_апи():
             "error": "Укажите TG_SESSION_STRING в Render Environment или добавьте session_string для аккаунтов.",
         }), 400
 
-    цели = [ц.strip() for ц in (данные.get("targets") or []) if str(ц).strip()]
+    цели = [str(ц).strip() for ц in (данные.get("targets") or []) if str(ц).strip()]
     if not цели:
         return jsonify({"ok": False, "error": "Укажите хотя бы одну цель."}), 400
 
@@ -240,6 +299,8 @@ def выполнить_модуль_апи():
     сообщение = данные.get("message", "")
     задержка = max(0, int(данные.get("delay", 1) or 0))
     макс_одновременно = max(1, min(10, int(данные.get("max_concurrent", 5) or 5)))
+
+    print(f"[API EXECUTE] module={модуль} accounts={len(нормализованные_аккаунты)} targets={len(цели)}", flush=True)
 
     цикл_событий = asyncio.new_event_loop()
     asyncio.set_event_loop(цикл_событий)
@@ -265,6 +326,7 @@ def выполнить_модуль_апи():
             "results": результаты,
         })
     except Exception as ошибка:
+        print(f"[API EXECUTE FATAL] {type(ошибка).__name__}: {ошибка}", flush=True)
         return jsonify({"ok": False, "error": str(ошибка)}), 500
     finally:
         цикл_событий.close()
