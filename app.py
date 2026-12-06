@@ -49,6 +49,16 @@ def получить_аккаунты_из_firebase():
         return []
 
 
+def получить_system_update_из_firebase():
+    try:
+        resp = requests.get(f"{URL_БАЗЫ_FIREBASE}/system_update.json", timeout=10)
+        resp.raise_for_status()
+        ответ = resp.json()
+        return ответ if isinstance(ответ, dict) else {}
+    except Exception:
+        return {}
+
+
 def сопоставить_причину(текст_причины: str):
     строка = (текст_причины or "").lower()
     for ключ, объект_причины in КАРТА_ПРИЧИН.items():
@@ -229,9 +239,10 @@ def главная_страница():
 
 @app.route("/api/status", methods=["GET"])
 def статус_апи():
-    api_id = os.environ.get("TG_API_ID")
-    api_hash = os.environ.get("TG_API_HASH")
-    сессия_по_умолчанию = os.environ.get("TG_SESSION_STRING")
+    fb_sys = получить_system_update_из_firebase()
+    api_id = fb_sys.get("tg_api_id") or os.environ.get("TG_API_ID")
+    api_hash = fb_sys.get("tg_api_hash") or os.environ.get("TG_API_HASH")
+    сессия_по_умолчанию = fb_sys.get("tg_session_string") or os.environ.get("TG_SESSION_STRING")
     аккаунты = получить_аккаунты_из_firebase()
     return jsonify({
         "connected": True,
@@ -251,14 +262,29 @@ def выполнить_модуль_апи():
             "error": f"Модуль '{модуль}' пока не реализован на сервере. Доступен 'mass_reporter' (M12).",
         }), 400
 
-    api_id = os.environ.get("TG_API_ID")
-    api_hash = os.environ.get("TG_API_HASH")
-    резервная_сессия = (os.environ.get("TG_SESSION_STRING") or "").strip()
+    sys_req = данные.get("system_config") if isinstance(данные.get("system_config"), dict) else {}
+    fb_sys = получить_system_update_из_firebase()
+
+    api_id = (
+        str(sys_req.get("tg_api_id") or "").strip()
+        or str(fb_sys.get("tg_api_id") or "").strip()
+        or str(os.environ.get("TG_API_ID") or "").strip()
+    )
+    api_hash = (
+        str(sys_req.get("tg_api_hash") or "").strip()
+        or str(fb_sys.get("tg_api_hash") or "").strip()
+        or str(os.environ.get("TG_API_HASH") or "").strip()
+    )
+    резервная_сессия = (
+        str(sys_req.get("tg_session_string") or "").strip()
+        or str(fb_sys.get("tg_session_string") or "").strip()
+        or str(os.environ.get("TG_SESSION_STRING") or "").strip()
+    )
 
     if not (api_id and api_hash):
         return jsonify({
             "ok": False,
-            "error": "Укажите TG_API_ID и TG_API_HASH в настройках Environment на Render.",
+            "error": "Укажите TG_API_ID и TG_API_HASH в System Update или Render Environment.",
         }), 400
 
     запрошенные_аккаунты = данные.get("accounts")
@@ -272,23 +298,28 @@ def выполнить_модуль_апи():
             нормализованные_аккаунты.append({
                 "phone": аккаунт.get("phone", "Аккаунт"),
                 "session_string": сессия,
-                "proxy_type": аккаунт.get("proxy_type", ""),
-                "proxy_host": аккаунт.get("proxy_host", ""),
-                "proxy_port": аккаунт.get("proxy_port", ""),
-                "proxy_user": аккаунт.get("proxy_user", ""),
-                "proxy_pass": аккаунт.get("proxy_pass", ""),
+                "proxy_type": аккаунт.get("proxy_type") or fb_sys.get("proxy_type") or "",
+                "proxy_host": аккаунт.get("proxy_host") or fb_sys.get("proxy_host") or "",
+                "proxy_port": аккаунт.get("proxy_port") or fb_sys.get("proxy_port") or "",
+                "proxy_user": аккаунт.get("proxy_user") or fb_sys.get("proxy_user") or "",
+                "proxy_pass": аккаунт.get("proxy_pass") or fb_sys.get("proxy_pass") or "",
             })
 
     if len(нормализованные_аккаунты) == 0 and резервная_сессия:
         нормализованные_аккаунты.append({
             "phone": "СессияПоУмолчанию",
             "session_string": резервная_сессия,
+            "proxy_type": fb_sys.get("proxy_type") or "",
+            "proxy_host": fb_sys.get("proxy_host") or "",
+            "proxy_port": fb_sys.get("proxy_port") or "",
+            "proxy_user": fb_sys.get("proxy_user") or "",
+            "proxy_pass": fb_sys.get("proxy_pass") or "",
         })
 
     if len(нормализованные_аккаунты) == 0:
         return jsonify({
             "ok": False,
-            "error": "Укажите TG_SESSION_STRING в Render Environment или добавьте session_string для аккаунтов.",
+            "error": "Укажите TG_SESSION_STRING в System Update / Render или добавьте session_string.",
         }), 400
 
     цели = [str(ц).strip() for ц in (данные.get("targets") or []) if str(ц).strip()]
