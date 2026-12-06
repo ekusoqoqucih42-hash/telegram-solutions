@@ -53,7 +53,6 @@
       background: #474485;
     }
 
-    /* Верхняя закрепленная панель */
     .topbar {
       position: sticky;
       top: 0;
@@ -138,7 +137,6 @@
       box-shadow: 0 0 8px #10b981;
     }
 
-    /* Модальное окно администратора */
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -158,7 +156,7 @@
 
     .modal-card {
       width: 100%;
-      max-width: 720px;
+      max-width: 760px;
       max-height: 90vh;
       overflow-y: auto;
       background: var(--bg-card);
@@ -233,7 +231,14 @@
 
     .add-acc-row {
       display: grid;
-      grid-template-columns: 1fr 1.4fr auto;
+      grid-template-columns: 1fr 1.3fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .proxy-row {
+      display: grid;
+      grid-template-columns: 110px 1fr 90px 1fr 1fr;
       gap: 8px;
       align-items: center;
     }
@@ -294,7 +299,6 @@
       gap: 22px;
     }
 
-    /* Главный баннер */
     .hero-card {
       background: linear-gradient(180deg, rgba(29, 27, 58, 0.9) 0%, rgba(19, 18, 40, 0.95) 100%);
       border: 1px solid var(--border-subtle);
@@ -359,7 +363,6 @@
       font-weight: 600;
     }
 
-    /* Карточки секций */
     .panel {
       background: var(--bg-card);
       border: 1px solid var(--border-subtle);
@@ -385,7 +388,6 @@
       color: #e2e8f0;
     }
 
-    /* Сетка глобальных настроек */
     .settings-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -434,7 +436,6 @@
       color: var(--text-dim);
     }
 
-    /* Управление списком аккаунтов */
     .account-controls {
       display: flex;
       align-items: center;
@@ -478,7 +479,6 @@
       color: #7dd3fc;
     }
 
-    /* Сетка аккаунтов */
     .accounts-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -559,7 +559,6 @@
       border-radius: 5px;
     }
 
-    /* Сетка категорий модулей */
     .categories-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -637,7 +636,6 @@
       line-height: 1.4;
     }
 
-    /* Панель выполнения модуля */
     .execution-panel {
       border: 1px solid rgba(56, 189, 248, 0.3);
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
@@ -704,7 +702,6 @@
       border-color: #ef4444;
     }
 
-    /* Карточки статистики */
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -736,7 +733,6 @@
       color: var(--text-muted);
     }
 
-    /* Индикатор прогресса */
     .progress-wrapper {
       background: var(--bg-card-inner);
       border: 1px solid var(--border-subtle);
@@ -766,7 +762,6 @@
       text-shadow: 0 1px 2px rgba(0,0,0,0.8);
     }
 
-    /* Баннер активного потока */
     .worker-banner {
       display: none;
       background: linear-gradient(90deg, #0284c7, #2563eb);
@@ -780,7 +775,6 @@
       letter-spacing: 0.4px;
     }
 
-    /* Консоль логов */
     .terminal-box {
       background: #080711;
       border: 1px solid rgba(99, 102, 241, 0.25);
@@ -817,12 +811,12 @@
       .exec-grid { grid-template-columns: 1fr; }
       .stats-grid { grid-template-columns: repeat(2, 1fr); }
       .add-acc-row { grid-template-columns: 1fr; }
+      .proxy-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
 
-  <!-- Верхняя панель -->
   <header class="topbar">
     <div class="topbar-left">
       <span class="tg-circle">✈</span>
@@ -837,7 +831,6 @@
     </div>
   </header>
 
-  <!-- Окно панели администратора -->
   <div class="modal-backdrop" id="adminModal" onclick="handleBackdropClick(event)">
     <div class="modal-card">
       <div class="modal-header">
@@ -847,7 +840,7 @@
 
       <div class="admin-section">
         <div class="admin-sec-title">
-          <span>📱 Аккаунты и сессии (Добавить / Удалить)</span>
+          <span>📱 Аккаунты, сессии и прокси (Добавить / Удалить)</span>
           <span class="db-tag">Синхронизация Firebase RTDB</span>
         </div>
 
@@ -856,7 +849,7 @@
             type="text"
             class="form-control"
             id="newAccountInput"
-            placeholder="Номер / ID (например: 79991234567)"
+            placeholder="Номер / ID (например: +8801...)"
             onkeydown="if(event.key==='Enter') addAdminAccount()"
           />
           <input
@@ -868,12 +861,24 @@
           <button class="btn-add-acc" onclick="addAdminAccount()">+ Добавить</button>
         </div>
 
+        <div class="proxy-row">
+          <select class="form-control" id="newProxyType">
+            <option value="socks5">SOCKS5</option>
+            <option value="socks4">SOCKS4</option>
+            <option value="http">HTTP</option>
+          </select>
+          <input type="text" class="form-control" id="newProxyHost" placeholder="Proxy Host / IP (опц.)" />
+          <input type="number" class="form-control" id="newProxyPort" placeholder="Port" />
+          <input type="text" class="form-control" id="newProxyUser" placeholder="Login (опц.)" />
+          <input type="password" class="form-control" id="newProxyPass" placeholder="Password (опц.)" />
+        </div>
+
         <div class="form-group">
-          <label class="form-label">📥 Массовое добавление сессий (по одной в строке: телефон | session_string)</label>
+          <label class="form-label">📥 Массовое добавление (по одной строке: телефон | session_string | type:host:port:user:pass)</label>
           <textarea
             class="form-control"
             id="bulkSessionsInput"
-            placeholder="79991111111 | 1AgAOMTQ3LjE...&#10;79992222222 | 1AgAOMTQ3LjE..."
+            placeholder="+8801700000000 | 1AgAOMTQ3LjE... | socks5:127.0.0.1:1080:user:pass&#10;+8801800000000 | 1AgAOMTQ3LjE..."
           ></textarea>
           <button class="btn-sm cyan" style="align-self:flex-start;" onclick="bulkAddAccounts()">📥 Импортировать все сессии</button>
         </div>
@@ -885,7 +890,6 @@
 
   <main class="container">
 
-    <!-- Главный баннер -->
     <section class="hero-card">
       <div class="hero-title">
         <span class="hero-icon">✈</span>
@@ -899,7 +903,6 @@
       </div>
     </section>
 
-    <!-- Глобальные настройки -->
     <section class="panel">
       <div class="panel-header">
         <div class="panel-title">
@@ -929,7 +932,6 @@
       </div>
     </section>
 
-    <!-- Список аккаунтов -->
     <section class="panel">
       <div class="panel-header">
         <div class="panel-title">
@@ -944,7 +946,6 @@
       <div class="accounts-grid" id="accountsGrid"></div>
     </section>
 
-    <!-- Категории модулей (ряд 1) -->
     <section class="categories-grid">
       <div class="category-box">
         <div class="category-title">✉️ Массовые рассылки</div>
@@ -1071,7 +1072,6 @@
       </div>
     </section>
 
-    <!-- Категории модулей (ряд 2) -->
     <section class="categories-grid">
       <div class="category-box">
         <div class="category-title">📇 Управление контактами</div>
@@ -1125,7 +1125,6 @@
       </div>
     </section>
 
-    <!-- Панель выполнения модуля -->
     <section class="panel execution-panel" id="executionPanel">
       <div class="panel-header">
         <div class="panel-title">
@@ -1235,7 +1234,6 @@
         </div>
       </div>
 
-      <!-- Кнопки управления выполнением -->
       <div class="exec-actions">
         <button class="btn-start" id="btnStart" onclick="startModule()">
           <span>▶</span> Запустить модуль
@@ -1245,7 +1243,6 @@
         </button>
       </div>
 
-      <!-- Счетчики статистики -->
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-value" id="statProcessed">0</div>
@@ -1265,16 +1262,13 @@
         </div>
       </div>
 
-      <!-- Шкала прогресса -->
       <div class="progress-wrapper">
         <div class="progress-fill" id="progressFill"></div>
         <div class="progress-text" id="progressText">0%</div>
       </div>
 
-      <!-- Баннер активных сессий -->
       <div class="worker-banner" id="workerBanner">Запущены активные сессии</div>
 
-      <!-- Терминал логов -->
       <div class="terminal-box" id="terminalBox"></div>
     </section>
 
@@ -1285,6 +1279,25 @@
     const STORAGE_ACCOUNTS_KEY = "tg_solutions_accounts_ru_v1";
 
     let accounts = [];
+
+    function normalizeAccount(a, idx = 0) {
+      const host = String(a.proxy_host || "").trim();
+      const port = String(a.proxy_port || "").trim();
+      const hasProxy = Boolean(host && port);
+      return {
+        id: idx,
+        phone: String(a.phone || ""),
+        session_string: String(a.session_string || ""),
+        proxy_type: String(a.proxy_type || "socks5"),
+        proxy_host: host,
+        proxy_port: port,
+        proxy_user: String(a.proxy_user || ""),
+        proxy_pass: String(a.proxy_pass || ""),
+        valid: a.valid !== false,
+        proxy: hasProxy,
+        selected: Boolean(a.selected)
+      };
+    }
 
     function saveLocalState() {
       try {
@@ -1310,19 +1323,17 @@
         const accRes = await fetch(`${FIREBASE_DB_URL}/accounts.json`);
         if (accRes.ok) {
           const fbAccounts = await accRes.json();
-          if (Array.isArray(fbAccounts)) {
-            accounts = fbAccounts.map((a, idx) => ({
-              id: idx,
-              phone: String(a.phone || ""),
-              session_string: String(a.session_string || ""),
-              valid: a.valid !== false,
-              proxy: a.proxy !== false,
-              selected: Boolean(a.selected)
-            })).filter(a => a.phone);
-            saveLocalState();
-            renderAccounts();
-            renderAdminAccountList();
-          }
+          const rawList = Array.isArray(fbAccounts)
+            ? fbAccounts
+            : (fbAccounts && typeof fbAccounts === "object" ? Object.values(fbAccounts) : []);
+
+          accounts = rawList
+            .filter(a => a && typeof a === "object" && String(a.phone || "").trim())
+            .map((a, idx) => normalizeAccount(a, idx));
+
+          saveLocalState();
+          renderAccounts();
+          renderAdminAccountList();
         }
       } catch (err) {}
     }
@@ -1333,7 +1344,7 @@
         if (savedAcc) {
           const parsed = JSON.parse(savedAcc);
           if (Array.isArray(parsed)) {
-            accounts = parsed.map((a, idx) => ({ ...a, id: idx }));
+            accounts = parsed.map((a, idx) => normalizeAccount(a, idx));
           }
         }
       } catch (e) {}
@@ -1368,11 +1379,12 @@
         const row = document.createElement("div");
         row.className = "admin-acc-item";
         const hasSess = Boolean((acc.session_string || "").trim());
+        const proxyLabel = acc.proxy ? ` | ${acc.proxy_type}:${acc.proxy_host}:${acc.proxy_port}` : "";
         row.innerHTML = `
           <div>
             <strong>${acc.phone}</strong>
             <span style="color:${hasSess ? '#34d399' : '#38bdf8'};font-size:11px;margin-left:8px;">
-              ${hasSess ? "Сессия готова" : "Используется сессия из Render Env"}
+              ${hasSess ? "Сессия готова" : "Сессия из Render Env"}${proxyLabel}
             </span>
           </div>
           <button class="btn-remove-acc" onclick="removeAdminAccount(${idx})">Удалить</button>
@@ -1384,6 +1396,12 @@
     async function addAdminAccount() {
       const input = document.getElementById("newAccountInput");
       const sessInput = document.getElementById("newAccountSession");
+      const pType = document.getElementById("newProxyType").value;
+      const pHost = document.getElementById("newProxyHost").value.trim();
+      const pPort = document.getElementById("newProxyPort").value.trim();
+      const pUser = document.getElementById("newProxyUser").value.trim();
+      const pPass = document.getElementById("newProxyPass").value.trim();
+
       const phone = input.value.trim();
       const sessionString = sessInput.value.trim();
 
@@ -1392,18 +1410,27 @@
         return;
       }
 
-      accounts.unshift({
-        id: 0,
-        phone: phone,
+      const newAcc = normalizeAccount({
+        phone,
         session_string: sessionString,
+        proxy_type: pType,
+        proxy_host: pHost,
+        proxy_port: pPort,
+        proxy_user: pUser,
+        proxy_pass: pPass,
         valid: true,
-        proxy: true,
         selected: true
-      });
-      accounts = accounts.map((a, i) => ({ ...a, id: i }));
+      }, 0);
+
+      accounts = [newAcc, ...accounts].map((a, i) => ({ ...a, id: i }));
 
       input.value = "";
       sessInput.value = "";
+      document.getElementById("newProxyHost").value = "";
+      document.getElementById("newProxyPort").value = "";
+      document.getElementById("newProxyUser").value = "";
+      document.getElementById("newProxyPass").value = "";
+
       saveLocalState();
       renderAccounts();
       renderAdminAccountList();
@@ -1419,32 +1446,48 @@
       }
 
       const lines = raw.split("\n").map(l => l.trim()).filter(Boolean);
-      let addedCount = 0;
+      const added = [];
 
       lines.forEach(line => {
-        const parts = line.split("|");
-        const phone = (parts[0] || "").trim();
-        const sessionString = (parts[1] || "").trim();
+        const parts = line.split("|").map(p => p.trim());
+        const phone = parts[0] || "";
+        const sessionString = parts[1] || "";
+        const proxyRaw = parts[2] || "";
+
+        let pType = "socks5", pHost = "", pPort = "", pUser = "", pPass = "";
+        if (proxyRaw) {
+          const pp = proxyRaw.split(":");
+          if (pp.length >= 2) {
+            pType = pp[0] || "socks5";
+            pHost = pp[1] || "";
+            pPort = pp[2] || "";
+            pUser = pp[3] || "";
+            pPass = pp[4] || "";
+          }
+        }
+
         if (phone) {
-          accounts.unshift({
-            id: 0,
-            phone: phone,
+          added.push(normalizeAccount({
+            phone,
             session_string: sessionString,
+            proxy_type: pType,
+            proxy_host: pHost,
+            proxy_port: pPort,
+            proxy_user: pUser,
+            proxy_pass: pPass,
             valid: true,
-            proxy: true,
             selected: true
-          });
-          addedCount++;
+          }, 0));
         }
       });
 
-      accounts = accounts.map((a, i) => ({ ...a, id: i }));
+      accounts = [...added.reverse(), ...accounts].map((a, i) => ({ ...a, id: i }));
       document.getElementById("bulkSessionsInput").value = "";
       saveLocalState();
       renderAccounts();
       renderAdminAccountList();
       const synced = await syncToFirebase("accounts", accounts);
-      appendLog("ОК", `Импортировано аккаунтов с сессиями: ${addedCount}${synced ? " (синхронизировано с Firebase)" : ""}`, "log-ok");
+      appendLog("ОК", `Импортировано аккаунтов: ${added.length}${synced ? " (синхронизировано с Firebase)" : ""}`, "log-ok");
     }
 
     async function removeAdminAccount(index) {
@@ -1624,7 +1667,11 @@
         return;
       }
 
+      const reportType = document.getElementById("reportType").value;
+      const reportScope = document.getElementById("reportScope").value;
       const reason = document.getElementById("reportReason").value;
+      const addReason1 = document.getElementById("addReason1").value;
+      const addReason2 = document.getElementById("addReason2").value;
       const reportMessage = document.getElementById("reportMessage").value.trim();
       const delaySec = Math.max(0, parseInt(document.getElementById("delaySec").value || "1", 10));
       const maxConcurrent = Math.max(1, parseInt(document.getElementById("maxConcurrent").value || "5", 10));
@@ -1660,6 +1707,9 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             module: currentModuleId,
+            report_type: reportType,
+            report_scope: reportScope,
+            extra_reasons: [addReason1, addReason2].filter(r => r && r !== "Нет"),
             accounts: activeAccounts,
             targets: targets,
             reason: reason,
