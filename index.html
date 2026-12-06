@@ -156,7 +156,7 @@
 
     .modal-card {
       width: 100%;
-      max-width: 760px;
+      max-width: 780px;
       max-height: 90vh;
       overflow-y: auto;
       background: var(--bg-card);
@@ -229,16 +229,29 @@
       word-break: break-all;
     }
 
-    .add-acc-row {
+    .lock-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .sys-grid {
       display: grid;
-      grid-template-columns: 1fr 1.3fr auto;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .sys-proxy-row {
+      display: grid;
+      grid-template-columns: 110px 1fr 90px 1fr 1fr;
       gap: 8px;
       align-items: center;
     }
 
-    .proxy-row {
+    .add-acc-row {
       display: grid;
-      grid-template-columns: 110px 1fr 90px 1fr 1fr;
+      grid-template-columns: 1fr 1.3fr auto;
       gap: 8px;
       align-items: center;
     }
@@ -811,7 +824,8 @@
       .exec-grid { grid-template-columns: 1fr; }
       .stats-grid { grid-template-columns: repeat(2, 1fr); }
       .add-acc-row { grid-template-columns: 1fr; }
-      .proxy-row { grid-template-columns: 1fr; }
+      .sys-grid { grid-template-columns: 1fr; }
+      .sys-proxy-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -838,9 +852,69 @@
         <button class="btn-close-modal" onclick="closeAdminModal()">✕</button>
       </div>
 
+      <!-- Папка System Update с паролем (скрыт) -->
       <div class="admin-section">
         <div class="admin-sec-title">
-          <span>📱 Аккаунты, сессии и прокси (Добавить / Удалить)</span>
+          <span>📁 System Update (API / Session / Proxy)</span>
+          <span class="db-tag" id="sysUpdateStatus">🔒 Заблокировано</span>
+        </div>
+
+        <div id="systemUpdateLockBox" class="lock-bar">
+          <input
+            type="password"
+            class="form-control"
+            id="systemUpdatePasswordInput"
+            placeholder="Введите пароль System Update (скрыто)"
+            style="max-width: 280px;"
+            autocomplete="new-password"
+            onkeydown="if(event.key==='Enter') unlockSystemUpdate()"
+          />
+          <button class="btn-add-acc" onclick="unlockSystemUpdate()">🔓 Открыть System Update</button>
+        </div>
+
+        <div id="systemUpdateContent" style="display:none; flex-direction:column; gap:12px;">
+          <div class="sys-grid">
+            <div class="form-group">
+              <label class="form-label">TG_API_ID</label>
+              <input type="text" class="form-control" id="sysApiId" placeholder="Например: 33187828" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">TG_API_HASH</label>
+              <input type="password" class="form-control" id="sysApiHash" placeholder="TG_API_HASH (скрыто)" autocomplete="off" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">TG_SESSION_STRING</label>
+            <input type="password" class="form-control" id="sysSessionString" placeholder="TG_SESSION_STRING (скрыто)" autocomplete="off" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">🌐 Глобальный / дефолтный Proxy</label>
+            <div class="sys-proxy-row">
+              <select class="form-control" id="sysProxyType">
+                <option value="socks5">SOCKS5</option>
+                <option value="socks4">SOCKS4</option>
+                <option value="http">HTTP</option>
+              </select>
+              <input type="text" class="form-control" id="sysProxyHost" placeholder="Proxy Host / IP" />
+              <input type="number" class="form-control" id="sysProxyPort" placeholder="Port" />
+              <input type="text" class="form-control" id="sysProxyUser" placeholder="Login (опц.)" />
+              <input type="password" class="form-control" id="sysProxyPass" placeholder="Password (скрыто)" autocomplete="off" />
+            </div>
+          </div>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn-add-acc" onclick="saveSystemUpdate()">💾 Сохранить System Update</button>
+            <button class="btn-sm" onclick="lockSystemUpdate()">🔒 Закрыть папку</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Управление аккаунтами -->
+      <div class="admin-section">
+        <div class="admin-sec-title">
+          <span>📱 Аккаунты и сессии (Добавить / Удалить)</span>
           <span class="db-tag">Синхронизация Firebase RTDB</span>
         </div>
 
@@ -853,32 +927,21 @@
             onkeydown="if(event.key==='Enter') addAdminAccount()"
           />
           <input
-            type="text"
+            type="password"
             class="form-control"
             id="newAccountSession"
-            placeholder="StringSession (необязательно, если задан в Render)"
+            placeholder="StringSession (скрыто, опционально)"
+            autocomplete="off"
           />
           <button class="btn-add-acc" onclick="addAdminAccount()">+ Добавить</button>
         </div>
 
-        <div class="proxy-row">
-          <select class="form-control" id="newProxyType">
-            <option value="socks5">SOCKS5</option>
-            <option value="socks4">SOCKS4</option>
-            <option value="http">HTTP</option>
-          </select>
-          <input type="text" class="form-control" id="newProxyHost" placeholder="Proxy Host / IP (опц.)" />
-          <input type="number" class="form-control" id="newProxyPort" placeholder="Port" />
-          <input type="text" class="form-control" id="newProxyUser" placeholder="Login (опц.)" />
-          <input type="password" class="form-control" id="newProxyPass" placeholder="Password (опц.)" />
-        </div>
-
         <div class="form-group">
-          <label class="form-label">📥 Массовое добавление (по одной строке: телефон | session_string | type:host:port:user:pass)</label>
+          <label class="form-label">📥 Массовое добавление сессий (по одной в строке: телефон | session_string)</label>
           <textarea
             class="form-control"
             id="bulkSessionsInput"
-            placeholder="+8801700000000 | 1AgAOMTQ3LjE... | socks5:127.0.0.1:1080:user:pass&#10;+8801800000000 | 1AgAOMTQ3LjE..."
+            placeholder="+8801700000000 | 1AgAOMTQ3LjE...&#10;+8801800000000 | 1AgAOMTQ3LjE..."
           ></textarea>
           <button class="btn-sm cyan" style="align-self:flex-start;" onclick="bulkAddAccounts()">📥 Импортировать все сессии</button>
         </div>
@@ -1277,8 +1340,117 @@
   <script>
     const FIREBASE_DB_URL = "https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app";
     const STORAGE_ACCOUNTS_KEY = "tg_solutions_accounts_ru_v1";
+    const STORAGE_SYS_KEY = "tg_solutions_system_update_v1";
+    const SYSTEM_UPDATE_PASS = "1122";
 
     let accounts = [];
+    let isSystemUpdateUnlocked = false;
+    let systemConfig = {
+      tg_api_id: "",
+      tg_api_hash: "",
+      tg_session_string: "",
+      proxy_type: "socks5",
+      proxy_host: "",
+      proxy_port: "",
+      proxy_user: "",
+      proxy_pass: ""
+    };
+
+    function fillSystemForm() {
+      document.getElementById("sysApiId").value = systemConfig.tg_api_id || "";
+      document.getElementById("sysApiHash").value = systemConfig.tg_api_hash || "";
+      document.getElementById("sysSessionString").value = systemConfig.tg_session_string || "";
+      document.getElementById("sysProxyType").value = systemConfig.proxy_type || "socks5";
+      document.getElementById("sysProxyHost").value = systemConfig.proxy_host || "";
+      document.getElementById("sysProxyPort").value = systemConfig.proxy_port || "";
+      document.getElementById("sysProxyUser").value = systemConfig.proxy_user || "";
+      document.getElementById("sysProxyPass").value = systemConfig.proxy_pass || "";
+    }
+
+    function unlockSystemUpdate() {
+      const passInput = document.getElementById("systemUpdatePasswordInput");
+      const entered = (passInput.value || "").trim();
+      if (entered !== SYSTEM_UPDATE_PASS) {
+        alert("Неверный пароль для System Update!");
+        passInput.value = "";
+        passInput.focus();
+        return;
+      }
+
+      isSystemUpdateUnlocked = true;
+      passInput.value = "";
+      document.getElementById("systemUpdateLockBox").style.display = "none";
+      document.getElementById("systemUpdateContent").style.display = "flex";
+      document.getElementById("sysUpdateStatus").textContent = "🔓 Разблокировано";
+      fillSystemForm();
+    }
+
+    function lockSystemUpdate() {
+      isSystemUpdateUnlocked = false;
+      document.getElementById("systemUpdateContent").style.display = "none";
+      document.getElementById("systemUpdateLockBox").style.display = "flex";
+      document.getElementById("sysUpdateStatus").textContent = "🔒 Заблокировано";
+    }
+
+    async function saveSystemUpdate() {
+      if (!isSystemUpdateUnlocked) {
+        alert("Сначала введите пароль!");
+        return;
+      }
+
+      systemConfig = {
+        tg_api_id: document.getElementById("sysApiId").value.trim(),
+        tg_api_hash: document.getElementById("sysApiHash").value.trim(),
+        tg_session_string: document.getElementById("sysSessionString").value.trim(),
+        proxy_type: document.getElementById("sysProxyType").value || "socks5",
+        proxy_host: document.getElementById("sysProxyHost").value.trim(),
+        proxy_port: document.getElementById("sysProxyPort").value.trim(),
+        proxy_user: document.getElementById("sysProxyUser").value.trim(),
+        proxy_pass: document.getElementById("sysProxyPass").value.trim()
+      };
+
+      try {
+        localStorage.setItem(STORAGE_SYS_KEY, JSON.stringify(systemConfig));
+      } catch (e) {}
+
+      const synced = await syncToFirebase("system_update", systemConfig);
+      appendLog("ОК", `System Update сохранен${synced ? " и синхронизирован с Firebase" : ""}`, "log-ok");
+      alert("Настройки System Update сохранены!");
+    }
+
+    function getEffectiveProxyForAccount(acc) {
+      const accHost = String(acc.proxy_host || "").trim();
+      const accPort = String(acc.proxy_port || "").trim();
+      if (accHost && accPort) {
+        return {
+          proxy_type: acc.proxy_type || "socks5",
+          proxy_host: accHost,
+          proxy_port: accPort,
+          proxy_user: acc.proxy_user || "",
+          proxy_pass: acc.proxy_pass || ""
+        };
+      }
+
+      const sysHost = String(systemConfig.proxy_host || "").trim();
+      const sysPort = String(systemConfig.proxy_port || "").trim();
+      if (sysHost && sysPort) {
+        return {
+          proxy_type: systemConfig.proxy_type || "socks5",
+          proxy_host: sysHost,
+          proxy_port: sysPort,
+          proxy_user: systemConfig.proxy_user || "",
+          proxy_pass: systemConfig.proxy_pass || ""
+        };
+      }
+
+      return {
+        proxy_type: "",
+        proxy_host: "",
+        proxy_port: "",
+        proxy_user: "",
+        proxy_pass: ""
+      };
+    }
 
     function normalizeAccount(a, idx = 0) {
       const host = String(a.proxy_host || "").trim();
@@ -1320,7 +1492,22 @@
 
     async function loadFromFirebase() {
       try {
-        const accRes = await fetch(`${FIREBASE_DB_URL}/accounts.json`);
+        const [accRes, sysRes] = await Promise.all([
+          fetch(`${FIREBASE_DB_URL}/accounts.json`),
+          fetch(`${FIREBASE_DB_URL}/system_update.json`)
+        ]);
+
+        if (sysRes.ok) {
+          const fbSys = await sysRes.json();
+          if (fbSys && typeof fbSys === "object") {
+            systemConfig = { ...systemConfig, ...fbSys };
+            try {
+              localStorage.setItem(STORAGE_SYS_KEY, JSON.stringify(systemConfig));
+            } catch (e) {}
+            if (isSystemUpdateUnlocked) fillSystemForm();
+          }
+        }
+
         if (accRes.ok) {
           const fbAccounts = await accRes.json();
           const rawList = Array.isArray(fbAccounts)
@@ -1340,6 +1527,13 @@
 
     function loadInitialState() {
       try {
+        const savedSys = localStorage.getItem(STORAGE_SYS_KEY);
+        if (savedSys) {
+          const parsedSys = JSON.parse(savedSys);
+          if (parsedSys && typeof parsedSys === "object") {
+            systemConfig = { ...systemConfig, ...parsedSys };
+          }
+        }
         const savedAcc = localStorage.getItem(STORAGE_ACCOUNTS_KEY);
         if (savedAcc) {
           const parsed = JSON.parse(savedAcc);
@@ -1351,11 +1545,13 @@
     }
 
     function openAdminModal() {
+      lockSystemUpdate();
       renderAdminAccountList();
       document.getElementById("adminModal").classList.add("open");
     }
 
     function closeAdminModal() {
+      lockSystemUpdate();
       document.getElementById("adminModal").classList.remove("open");
     }
 
@@ -1378,13 +1574,12 @@
       accounts.forEach((acc, idx) => {
         const row = document.createElement("div");
         row.className = "admin-acc-item";
-        const hasSess = Boolean((acc.session_string || "").trim());
-        const proxyLabel = acc.proxy ? ` | ${acc.proxy_type}:${acc.proxy_host}:${acc.proxy_port}` : "";
+        const hasSess = Boolean((acc.session_string || "").trim() || (systemConfig.tg_session_string || "").trim());
         row.innerHTML = `
           <div>
             <strong>${acc.phone}</strong>
             <span style="color:${hasSess ? '#34d399' : '#38bdf8'};font-size:11px;margin-left:8px;">
-              ${hasSess ? "Сессия готова" : "Сессия из Render Env"}${proxyLabel}
+              ${hasSess ? "Сессия готова" : "Сессия из Render Env"}
             </span>
           </div>
           <button class="btn-remove-acc" onclick="removeAdminAccount(${idx})">Удалить</button>
@@ -1396,12 +1591,6 @@
     async function addAdminAccount() {
       const input = document.getElementById("newAccountInput");
       const sessInput = document.getElementById("newAccountSession");
-      const pType = document.getElementById("newProxyType").value;
-      const pHost = document.getElementById("newProxyHost").value.trim();
-      const pPort = document.getElementById("newProxyPort").value.trim();
-      const pUser = document.getElementById("newProxyUser").value.trim();
-      const pPass = document.getElementById("newProxyPass").value.trim();
-
       const phone = input.value.trim();
       const sessionString = sessInput.value.trim();
 
@@ -1413,23 +1602,13 @@
       const newAcc = normalizeAccount({
         phone,
         session_string: sessionString,
-        proxy_type: pType,
-        proxy_host: pHost,
-        proxy_port: pPort,
-        proxy_user: pUser,
-        proxy_pass: pPass,
         valid: true,
         selected: true
       }, 0);
 
       accounts = [newAcc, ...accounts].map((a, i) => ({ ...a, id: i }));
-
       input.value = "";
       sessInput.value = "";
-      document.getElementById("newProxyHost").value = "";
-      document.getElementById("newProxyPort").value = "";
-      document.getElementById("newProxyUser").value = "";
-      document.getElementById("newProxyPass").value = "";
 
       saveLocalState();
       renderAccounts();
@@ -1452,29 +1631,10 @@
         const parts = line.split("|").map(p => p.trim());
         const phone = parts[0] || "";
         const sessionString = parts[1] || "";
-        const proxyRaw = parts[2] || "";
-
-        let pType = "socks5", pHost = "", pPort = "", pUser = "", pPass = "";
-        if (proxyRaw) {
-          const pp = proxyRaw.split(":");
-          if (pp.length >= 2) {
-            pType = pp[0] || "socks5";
-            pHost = pp[1] || "";
-            pPort = pp[2] || "";
-            pUser = pp[3] || "";
-            pPass = pp[4] || "";
-          }
-        }
-
         if (phone) {
           added.push(normalizeAccount({
             phone,
             session_string: sessionString,
-            proxy_type: pType,
-            proxy_host: pHost,
-            proxy_port: pPort,
-            proxy_user: pUser,
-            proxy_pass: pPass,
             valid: true,
             selected: true
           }, 0));
@@ -1541,15 +1701,19 @@
       const filter = document.getElementById("accountFilter").value;
       grid.innerHTML = "";
 
+      const hasGlobalProxy = Boolean(String(systemConfig.proxy_host || "").trim() && String(systemConfig.proxy_port || "").trim());
+
       const filtered = accounts.filter(acc => {
+        const effectiveProxy = acc.proxy || hasGlobalProxy;
         if (filter === "valid") return acc.valid;
-        if (filter === "proxy") return acc.proxy;
+        if (filter === "proxy") return effectiveProxy;
         return true;
       });
 
       document.getElementById("totalAccountCount").textContent = filtered.length;
 
       filtered.forEach(acc => {
+        const showProxyBadge = acc.proxy || hasGlobalProxy;
         const card = document.createElement("div");
         card.className = "account-card" + (acc.selected ? " selected" : "");
         card.onclick = () => toggleAccount(acc.id);
@@ -1560,7 +1724,7 @@
             <div class="account-phone">${acc.phone}</div>
             <div class="account-badges">
               ${acc.valid ? '<span class="badge-valid">✔ Валиден</span>' : ''}
-              ${acc.proxy ? '<span class="badge-proxy">🌐 Прокси</span>' : ''}
+              ${showProxyBadge ? '<span class="badge-proxy">🌐 Прокси</span>' : ''}
             </div>
           </div>
         `;
@@ -1675,7 +1839,14 @@
       const reportMessage = document.getElementById("reportMessage").value.trim();
       const delaySec = Math.max(0, parseInt(document.getElementById("delaySec").value || "1", 10));
       const maxConcurrent = Math.max(1, parseInt(document.getElementById("maxConcurrent").value || "5", 10));
-      const activeAccounts = selectedAccounts.slice(0, maxConcurrent);
+      const activeAccounts = selectedAccounts.slice(0, maxConcurrent).map(acc => {
+        const effProxy = getEffectiveProxyForAccount(acc);
+        return {
+          ...acc,
+          session_string: (acc.session_string || systemConfig.tg_session_string || "").trim(),
+          ...effProxy
+        };
+      });
 
       isRunning = true;
       document.getElementById("btnStart").disabled = true;
@@ -1710,6 +1881,11 @@
             report_type: reportType,
             report_scope: reportScope,
             extra_reasons: [addReason1, addReason2].filter(r => r && r !== "Нет"),
+            system_config: {
+              tg_api_id: systemConfig.tg_api_id || "",
+              tg_api_hash: systemConfig.tg_api_hash || "",
+              tg_session_string: systemConfig.tg_session_string || ""
+            },
             accounts: activeAccounts,
             targets: targets,
             reason: reason,
