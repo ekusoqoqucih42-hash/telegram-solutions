@@ -34,13 +34,12 @@ REASON_MAP = {
 }
 
 
-def get_firebase_config():
+def get_firebase_accounts():
     try:
-        env_res = requests.get(f"{FIREBASE_DB_URL}/env_vars.json", timeout=10).json() or {}
         acc_res = requests.get(f"{FIREBASE_DB_URL}/accounts.json", timeout=10).json() or []
-        return env_res, acc_res
+        return acc_res if isinstance(acc_res, list) else []
     except Exception:
-        return {}, []
+        return []
 
 
 def map_reason(reason_text: str):
@@ -74,7 +73,7 @@ async def run_single_session_job(api_id, api_hash, account_obj, targets, reason_
             "connected": False,
             "sent": 0,
             "failed": len(targets),
-            "logs": [f"[{phone}] No session string found for this account"]
+            "logs": [f"[{phone}] No session string found (set TG_SESSION_STRING in Render Env or account session)"]
         }
 
     client = TelegramClient(StringSession(session_str), int(api_id), api_hash)
@@ -154,40 +153,34 @@ def serve_index():
 
 @app.route("/api/status", methods=["GET"])
 def api_status():
-    env_vars, accounts = get_firebase_config()
-    has_creds = bool(env_vars.get("TG_API_ID") and env_vars.get("TG_API_HASH"))
-    acc_list = accounts if isinstance(accounts, list) else []
-    sessions_count = sum(1 for a in acc_list if isinstance(a, dict) and (a.get("session_string") or "").strip())
-    if env_vars.get("TG_SESSION_STRING"):
-        sessions_count = max(sessions_count, 1)
-
+    api_id = os.environ.get("TG_API_ID")
+    api_hash = os.environ.get("TG_API_HASH")
+    default_session = os.environ.get("TG_SESSION_STRING")
+    accounts = get_firebase_accounts()
     return jsonify({
         "connected": True,
-        "credentials_configured": has_creds,
-        "accounts_count": len(acc_list),
-        "sessions_ready": sessions_count,
+        "env_configured": bool(api_id and api_hash and default_session),
+        "accounts_count": len(accounts),
     })
 
 
 @app.route("/api/execute", methods=["POST"])
 def api_execute():
     data = request.get_json(silent=True) or {}
-    req_env = data.get("env_vars") if isinstance(data.get("env_vars"), dict) else {}
-    env_vars, fb_accounts = get_firebase_config()
 
-    api_id = req_env.get("TG_API_ID") or env_vars.get("TG_API_ID") or os.environ.get("TG_API_ID")
-    api_hash = req_env.get("TG_API_HASH") or env_vars.get("TG_API_HASH") or os.environ.get("TG_API_HASH")
-    fallback_session = req_env.get("TG_SESSION_STRING") or env_vars.get("TG_SESSION_STRING") or os.environ.get("TG_SESSION_STRING") or ""
+    api_id = os.environ.get("TG_API_ID")
+    api_hash = os.environ.get("TG_API_HASH")
+    fallback_session = (os.environ.get("TG_SESSION_STRING") or "").strip()
 
     if not (api_id and api_hash):
         return jsonify({
             "ok": False,
-            "error": "TG_API_ID এবং TG_API_HASH সেট করা নেই। Admin প্যানেল থেকে সেভ করুন।"
+            "error": "Render Environment-এ TG_API_ID এবং TG_API_HASH সেট করুন।"
         }), 400
 
     requested_accounts = data.get("accounts")
     if not isinstance(requested_accounts, list) or len(requested_accounts) == 0:
-        requested_accounts = fb_accounts if isinstance(fb_accounts, list) else []
+        requested_accounts = get_firebase_accounts()
 
     normalized_accounts = []
     for acc in requested_accounts:
@@ -200,14 +193,14 @@ def api_execute():
 
     if len(normalized_accounts) == 0 and fallback_session:
         normalized_accounts.append({
-            "phone": "DefaultSession",
+            "phone": "DefaultEnvSession",
             "session_string": fallback_session,
         })
 
     if len(normalized_accounts) == 0:
         return jsonify({
             "ok": False,
-            "error": "কোনো বৈধ Session String পাওয়া যায়নি। Admin প্যানেলে অ্যাকাউন্টের সাথে Session String দিন।"
+            "error": "Render Environment-এ TG_SESSION_STRING বা অ্যাকাউন্টের সাথে session_string দিন।"
         }), 400
 
     targets = [t.strip() for t in (data.get("targets") or []) if str(t).strip()]
