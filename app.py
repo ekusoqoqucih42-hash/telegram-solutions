@@ -17,228 +17,259 @@ from telethon.tl.types import (
     InputReportReasonOther,
 )
 
-app = Flask(__name__)
-CORS(app)
+# Инициализация приложения Flask
+приложение = Flask(__name__)
+CORS(приложение)
 
-FIREBASE_DB_URL = "https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app"
+URL_БАЗЫ_FIREBASE = "https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app"
 
-REASON_MAP = {
-    "spam": InputReportReasonSpam(),
-    "violence": InputReportReasonViolence(),
-    "adult": InputReportReasonPornography(),
-    "child": InputReportReasonChildAbuse(),
-    "copyright": InputReportReasonCopyright(),
-    "illegal": InputReportReasonIllegalDrugs(),
-    "personal": InputReportReasonPersonalDetails(),
-    "other": InputReportReasonOther(),
+КАРТА_ПРИЧИН = {
+    "спам": InputReportReasonSpam(),
+    "насили": InputReportReasonViolence(),
+    "18+": InputReportReasonPornography(),
+    "дет": InputReportReasonChildAbuse(),
+    "авторск": InputReportReasonCopyright(),
+    "незакон": InputReportReasonIllegalDrugs(),
+    "личн": InputReportReasonPersonalDetails(),
+    "друг": InputReportReasonOther(),
 }
 
 
-def get_firebase_accounts():
+def получить_аккаунты_из_firebase():
     try:
-        acc_res = requests.get(f"{FIREBASE_DB_URL}/accounts.json", timeout=10).json() or []
-        return acc_res if isinstance(acc_res, list) else []
+        ответ = requests.get(f"{URL_БАЗЫ_FIREBASE}/accounts.json", timeout=10).json() or []
+        return ответ if isinstance(ответ, list) else []
     except Exception:
         return []
 
 
-def map_reason(reason_text: str):
-    r = (reason_text or "").lower()
-    for key, obj in REASON_MAP.items():
-        if key in r:
-            return obj
+def сопоставить_причину(текст_причины: str):
+    строка = (текст_причины or "").lower()
+    for ключ, объект_причины in КАРТА_ПРИЧИН.items():
+        if ключ in строка:
+            return объект_причины
     return InputReportReasonOther()
 
 
-def clean_target_name(target: str) -> str:
-    t = (target or "").strip()
-    if "/t.me/" in t:
-        parts = t.rstrip("/").split("/")
-        if parts[-1].isdigit() and len(parts) >= 2:
-            return parts[-2]
-        return parts[-1]
-    return t
+def очистить_имя_цели(цель: str) -> str:
+    очищенная = (цель or "").strip()
+    if "/t.me/" in очищенная:
+        части = очищенная.rstrip("/").split("/")
+        if части[-1].isdigit() and len(части) >= 2:
+            return части[-2]
+        return части[-1]
+    return очищенная
 
 
-async def run_single_session_job(api_id, api_hash, account_obj, targets, reason_text, message_text, delay_sec):
-    phone = str(account_obj.get("phone", "Unknown"))
-    session_str = (account_obj.get("session_string") or "").strip()
-    acc_logs = []
-    sent_count = 0
-    failed_count = 0
+async def выполнить_задачу_одной_сессии(
+    api_id,
+    api_hash,
+    объект_аккаунта,
+    список_целей,
+    текст_причины,
+    текст_сообщения,
+    задержка_сек,
+):
+    телефон = str(объект_аккаунта.get("phone", "Аккаунт"))
+    строка_сессии = (объект_аккаунта.get("session_string") or "").strip()
+    журнал_аккаунта = []
+    отправлено = 0
+    ошибок = 0
 
-    if not session_str:
+    if not строка_сессии:
         return {
-            "phone": phone,
+            "phone": телефон,
             "connected": False,
             "sent": 0,
-            "failed": len(targets),
-            "logs": [f"[{phone}] No session string found (set TG_SESSION_STRING in Render Env or account session)"]
+            "failed": len(список_целей),
+            "logs": [f"[{телефон}] Не найдена строка сессии (укажите TG_SESSION_STRING в Render Env или session_string для аккаунта)"],
         }
 
-    client = TelegramClient(StringSession(session_str), int(api_id), api_hash)
+    клиент = TelegramClient(StringSession(строка_сессии), int(api_id), api_hash)
     try:
-        await client.connect()
-        if not await client.is_user_authorized():
-            await client.disconnect()
+        await клиент.connect()
+        if not await клиент.is_user_authorized():
+            await клиент.disconnect()
             return {
-                "phone": phone,
+                "phone": телефон,
                 "connected": False,
                 "sent": 0,
-                "failed": len(targets),
-                "logs": [f"[{phone}] Session unauthorized or expired"]
+                "failed": len(список_целей),
+                "logs": [f"[{телефон}] Сессия не авторизована или устарела"],
             }
 
-        acc_logs.append(f"[{phone}] Connected")
-        reason_obj = map_reason(reason_text)
+        журнал_аккаунта.append(f"[{телефон}] Подключено")
+        объект_причины = сопоставить_причину(текст_причины)
 
-        for idx, target in enumerate(targets, start=1):
-            acc_logs.append(f"[{phone}] [{idx}/{len(targets)}] {target}")
+        for индекс, цель in enumerate(список_целей, start=1):
+            журнал_аккаунта.append(f"[{телефон}] [{индекс}/{len(список_целей)}] {цель}")
             try:
-                entity = await client.get_entity(clean_target_name(target))
-                await client(
+                сущность = await клиент.get_entity(очистить_имя_цели(цель))
+                await клиент(
                     ReportPeerRequest(
-                        peer=entity,
-                        reason=reason_obj,
-                        message=message_text or "",
+                        peer=сущность,
+                        reason=объект_причины,
+                        message=текст_сообщения or "",
                     )
                 )
-                sent_count += 1
-                acc_logs.append(f"[{phone}] Reported - {reason_text.lower()}")
-            except Exception as e:
-                failed_count += 1
-                acc_logs.append(f"[{phone}] Failed on {target}: {str(e)}")
+                отправлено += 1
+                журнал_аккаунта.append(f"[{телефон}] Жалоба отправлена — {текст_причины.lower()}")
+            except Exception as ошибка:
+                ошибок += 1
+                журнал_аккаунта.append(f"[{телефон}] Ошибка для {цель}: {str(ошибка)}")
 
-            if delay_sec > 0 and idx < len(targets):
-                await asyncio.sleep(delay_sec)
+            if задержка_сек > 0 and индекс < len(список_целей):
+                await asyncio.sleep(задержка_сек)
 
-    except Exception as e:
-        failed_count = len(targets)
-        acc_logs.append(f"[{phone}] Connection error: {str(e)}")
+    except Exception as ошибка:
+        ошибок = len(список_целей)
+        журнал_аккаунта.append(f"[{телефон}] Ошибка подключения: {str(ошибка)}")
     finally:
         try:
-            await client.disconnect()
+            await клиент.disconnect()
         except Exception:
             pass
 
     return {
-        "phone": phone,
+        "phone": телефон,
         "connected": True,
-        "sent": sent_count,
-        "failed": failed_count,
-        "logs": acc_logs
+        "sent": отправлено,
+        "failed": ошибок,
+        "logs": журнал_аккаунта,
     }
 
 
-async def run_multi_session_batch(api_id, api_hash, active_accounts, targets, reason_text, message_text, delay_sec):
-    tasks = [
-        run_single_session_job(
-            api_id=api_id,
-            api_hash=api_hash,
-            account_obj=acc,
-            targets=targets,
-            reason_text=reason_text,
-            message_text=message_text,
-            delay_sec=delay_sec,
-        )
-        for acc in active_accounts
-    ]
-    return await asyncio.gather(*tasks)
+async def выполнить_пакет_сессий(
+    api_id,
+    api_hash,
+    активные_аккаунты,
+    список_целей,
+    текст_причины,
+    текст_сообщения,
+    задержка_сек,
+    размер_пакета=5,
+):
+    все_результаты = []
+    безопасный_пакет = max(1, min(10, int(размер_пакета or 5)))
+
+    for i in range(0, len(активные_аккаунты), безопасный_пакет):
+        пакет = активные_аккаунты[i:i + безопасный_пакет]
+        задачи = [
+            выполнить_задачу_одной_сессии(
+                api_id=api_id,
+                api_hash=api_hash,
+                объект_аккаунта=аккаунт,
+                список_целей=список_целей,
+                текст_причины=текст_причины,
+                текст_сообщения=текст_сообщения,
+                задержка_сек=задержка_сек,
+            )
+            for аккаунт in пакет
+        ]
+        результаты_пакета = await asyncio.gather(*задачи)
+        все_результаты.extend(результаты_пакета)
+
+        if i + безопасный_пакет < len(активные_аккаунты):
+            await asyncio.sleep(1.5)
+
+    return все_результаты
 
 
-@app.route("/")
-def serve_index():
+@приложение.route("/")
+def главная_страница():
     return send_from_directory(".", "index.html")
 
 
-@app.route("/api/status", methods=["GET"])
-def api_status():
+@приложение.route("/api/status", methods=["GET"])
+def статус_апи():
     api_id = os.environ.get("TG_API_ID")
     api_hash = os.environ.get("TG_API_HASH")
-    default_session = os.environ.get("TG_SESSION_STRING")
-    accounts = get_firebase_accounts()
+    сессия_по_умолчанию = os.environ.get("TG_SESSION_STRING")
+    аккаунты = получить_аккаунты_из_firebase()
     return jsonify({
         "connected": True,
-        "env_configured": bool(api_id and api_hash and default_session),
-        "accounts_count": len(accounts),
+        "env_configured": bool(api_id and api_hash and сессия_по_умолчанию),
+        "accounts_count": len(аккаунты),
     })
 
 
-@app.route("/api/execute", methods=["POST"])
-def api_execute():
-    data = request.get_json(silent=True) or {}
+@приложение.route("/api/execute", methods=["POST"])
+def выполнить_модуль_апи():
+    данные = request.get_json(silent=True) or {}
 
     api_id = os.environ.get("TG_API_ID")
     api_hash = os.environ.get("TG_API_HASH")
-    fallback_session = (os.environ.get("TG_SESSION_STRING") or "").strip()
+    резервная_сессия = (os.environ.get("TG_SESSION_STRING") or "").strip()
 
     if not (api_id and api_hash):
         return jsonify({
             "ok": False,
-            "error": "Render Environment-এ TG_API_ID এবং TG_API_HASH সেট করুন।"
+            "error": "Укажите TG_API_ID и TG_API_HASH в настройках Environment на Render.",
         }), 400
 
-    requested_accounts = data.get("accounts")
-    if not isinstance(requested_accounts, list) or len(requested_accounts) == 0:
-        requested_accounts = get_firebase_accounts()
+    запрошенные_аккаунты = данные.get("accounts")
+    if not isinstance(запрошенные_аккаунты, list) or len(запрошенные_аккаунты) == 0:
+        запрошенные_аккаунты = получить_аккаунты_из_firebase()
 
-    normalized_accounts = []
-    for acc in requested_accounts:
-        if isinstance(acc, dict):
-            sess = (acc.get("session_string") or fallback_session).strip()
-            normalized_accounts.append({
-                "phone": acc.get("phone", "Account"),
-                "session_string": sess,
+    нормализованные_аккаунты = []
+    for аккаунт in запрошенные_аккаунты:
+        if isinstance(аккаунт, dict):
+            сессия = (аккаунт.get("session_string") or резервная_сессия).strip()
+            нормализованные_аккаунты.append({
+                "phone": аккаунт.get("phone", "Аккаунт"),
+                "session_string": сессия,
             })
 
-    if len(normalized_accounts) == 0 and fallback_session:
-        normalized_accounts.append({
-            "phone": "DefaultEnvSession",
-            "session_string": fallback_session,
+    if len(нормализованные_аккаунты) == 0 and резервная_сессия:
+        нормализованные_аккаунты.append({
+            "phone": "СессияПоУмолчанию",
+            "session_string": резервная_сессия,
         })
 
-    if len(normalized_accounts) == 0:
+    if len(нормализованные_аккаунты) == 0:
         return jsonify({
             "ok": False,
-            "error": "Render Environment-এ TG_SESSION_STRING বা অ্যাকাউন্টের সাথে session_string দিন।"
+            "error": "Укажите TG_SESSION_STRING в Render Environment или добавьте session_string для аккаунтов.",
         }), 400
 
-    targets = [t.strip() for t in (data.get("targets") or []) if str(t).strip()]
-    if not targets:
-        return jsonify({"ok": False, "error": "অন্তত একটি Target দিন।"}), 400
+    цели = [ц.strip() for ц in (данные.get("targets") or []) if str(ц).strip()]
+    if not цели:
+        return jsonify({"ok": False, "error": "Укажите хотя бы одну цель."}), 400
 
-    reason = data.get("reason", "Copyright Violation")
-    message_text = data.get("message", "")
-    delay_sec = max(0, int(data.get("delay", 1) or 0))
+    причина = данные.get("reason", "Нарушение авторских прав")
+    сообщение = данные.get("message", "")
+    задержка = max(0, int(данные.get("delay", 1) or 0))
+    макс_одновременно = max(1, min(10, int(данные.get("max_concurrent", 5) or 5)))
 
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
+    цикл_событий = asyncio.new_event_loop()
+    asyncio.set_event_loop(цикл_событий)
     try:
-        batch_results = loop.run_until_complete(
-            run_multi_session_batch(
+        результаты = цикл_событий.run_until_complete(
+            выполнить_пакет_сессий(
                 api_id=api_id,
                 api_hash=api_hash,
-                active_accounts=normalized_accounts,
-                targets=targets,
-                reason_text=reason,
-                message_text=message_text,
-                delay_sec=delay_sec,
+                активные_аккаунты=нормализованные_аккаунты,
+                список_целей=цели,
+                текст_причины=причина,
+                текст_сообщения=сообщение,
+                задержка_сек=задержка,
+                размер_пакета=макс_одновременно,
             )
         )
-        total_sent = sum(r.get("sent", 0) for r in batch_results)
-        total_failed = sum(r.get("failed", 0) for r in batch_results)
+        всего_отправлено = sum(р.get("sent", 0) for р in результаты)
+        всего_ошибок = sum(р.get("failed", 0) for р in результаты)
         return jsonify({
             "ok": True,
-            "total_sent": total_sent,
-            "total_failed": total_failed,
-            "results": batch_results,
+            "total_sent": всего_отправлено,
+            "total_failed": всего_ошибок,
+            "results": результаты,
         })
-    except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 500
+    except Exception as ошибка:
+        return jsonify({"ok": False, "error": str(ошибка)}), 500
     finally:
-        loop.close()
+        цикл_событий.close()
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
+    порт = int(os.environ.get("PORT", 10000))
+    приложение.run(host="0.0.0.0", port=порт)
