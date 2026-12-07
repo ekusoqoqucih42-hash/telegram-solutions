@@ -656,7 +656,7 @@
 
     .exec-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 16px;
       margin-bottom: 18px;
     }
@@ -852,7 +852,6 @@
         <button class="btn-close-modal" onclick="closeAdminModal()">✕</button>
       </div>
 
-      <!-- Папка System Update с паролем (скрыт) -->
       <div class="admin-section">
         <div class="admin-sec-title">
           <span>📁 System Update (API / Session / Proxy)</span>
@@ -890,7 +889,7 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label">🌐 Глобальный / дефолтный Proxy</label>
+            <label class="form-label">🌐 Proxy настройки</label>
             <div class="sys-proxy-row">
               <select class="form-control" id="sysProxyType">
                 <option value="socks5">SOCKS5</option>
@@ -911,7 +910,6 @@
         </div>
       </div>
 
-      <!-- Управление аккаунтами -->
       <div class="admin-section">
         <div class="admin-sec-title">
           <span>📱 Аккаунты и сессии (Добавить / Удалить)</span>
@@ -1017,7 +1015,7 @@
             <span class="mod-tag">M1</span>
             <span class="mod-name">МАССОВАЯ РАССЫЛКА ПО USERNAME</span>
           </div>
-          <div class="mod-desc">Отправка массовых сообщений по именам пользователей</div>
+          <div class="mod-desc">Отправка сообщений пользователям по @username</div>
         </div>
         <div class="module-item" data-mod="mass_dm_phone" onclick="selectModule(this)">
           <div class="module-header">
@@ -1196,22 +1194,15 @@
       </div>
 
       <div id="moduleConfigForm">
-        <div class="exec-grid">
+        <div class="exec-grid" id="reportFieldsGrid">
           <div class="form-group">
-            <label class="form-label">🎯 Тип жалобы <span style="color:#ef4444;">*</span></label>
+            <label class="form-label">🎯 Тип жалобы</label>
             <select class="form-control" id="reportType">
               <option value="Канал / Группа / Бот">Канал / Группа / Бот</option>
               <option value="Ссылка на конкретное сообщение" selected>Ссылка на конкретное сообщение</option>
               <option value="Фото профиля">Фото профиля</option>
               <option value="Прямая жалоба на бота">Прямая жалоба на бота</option>
             </select>
-            <span class="form-hint">Выберите объект жалобы</span>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">📌 Цели <span style="color:#ef4444;">*</span></label>
-            <textarea class="form-control" id="reportTargets" placeholder="@целевой_канал&#10;@имя_пользователя&#10;https://t.me/channel/123">https://t.me/testttttttttttttttttttt1/3</textarea>
-            <span class="form-hint">Введите цели (по одной на строку)</span>
           </div>
 
           <div class="form-group">
@@ -1222,7 +1213,6 @@
               <option value="Последние 10 сообщений">Последние 10 сообщений</option>
               <option value="Все сообщения (макс. 100)">Все сообщения (макс. 100)</option>
             </select>
-            <span class="form-hint">Что включить в жалобу</span>
           </div>
 
           <div class="form-group">
@@ -1262,37 +1252,29 @@
               <option value="Другое — не нравится">Другое — не нравится</option>
               <option value="Другое — должно быть удалено">Другое — должно быть удалено</option>
             </select>
-            <span class="form-hint">Выберите основную причину жалобы</span>
+          </div>
+        </div>
+
+        <div class="exec-grid">
+          <div class="form-group">
+            <label class="form-label" id="targetsLabel">📌 Цели (@username / ссылки) <span style="color:#ef4444;">*</span></label>
+            <textarea class="form-control" id="reportTargets" placeholder="@username&#10;https://t.me/channel/123">@username</textarea>
+            <span class="form-hint">По одной цели на строку</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label">➕ Доп. причина 1 (необязательно)</label>
-            <select class="form-control" id="addReason1"></select>
-            <span class="form-hint">Дополнительная причина (необязательно)</span>
+            <label class="form-label" id="messageLabel">✉️ Текст сообщения / жалобы</label>
+            <textarea class="form-control" id="reportMessage" placeholder="Введите текст сообщения для M1 или описание для M12..."></textarea>
+            <span class="form-hint" id="messageHint">Для M1 (рассылка по username) текст обязателен</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label">➕ Доп. причина 2 (необязательно)</label>
-            <select class="form-control" id="addReason2"></select>
-            <span class="form-hint">Дополнительная причина (необязательно)</span>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">📝 Текст жалобы (необязательно)</label>
-            <textarea class="form-control" id="reportMessage" placeholder="Добавьте подробности к жалобе...&#10;Например: Канал распространяет поддельные документы.">Тестовая жалоба</textarea>
-            <span class="form-hint">Необязательно — добавляет описание к жалобе</span>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">⏱️ Задержка между целями (сек.)</label>
-            <input type="number" class="form-control" id="delaySec" value="1" min="0" max="300" />
-            <span class="form-hint">Пауза между целями</span>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">👥 Макс. одновременных аккаунтов</label>
-            <input type="number" class="form-control" id="maxConcurrent" value="5" min="1" max="100" />
-            <span class="form-hint">Количество аккаунтов для одновременной работы</span>
+            <label class="form-label">⏱️ Задержка (сек.) и потоки</label>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <input type="number" class="form-control" id="delaySec" value="1" min="0" max="300" title="Задержка в сек." />
+              <input type="number" class="form-control" id="maxConcurrent" value="5" min="1" max="100" title="Макс. аккаунтов" />
+            </div>
+            <span class="form-hint">Задержка (сек.) / Макс. аккаунтов</span>
           </div>
         </div>
       </div>
@@ -1344,6 +1326,7 @@
     const SYSTEM_UPDATE_PASS = "1122";
 
     let accounts = [];
+    let currentModuleId = "mass_reporter";
     let isSystemUpdateUnlocked = false;
     let systemConfig = {
       tg_api_id: "",
@@ -1355,6 +1338,26 @@
       proxy_user: "",
       proxy_pass: ""
     };
+
+    function updateModuleFormMode() {
+      const reportFields = document.getElementById("reportFieldsGrid");
+      const msgLabel = document.getElementById("messageLabel");
+      const msgHint = document.getElementById("messageHint");
+      const msgInput = document.getElementById("reportMessage");
+
+      if (currentModuleId === "mass_dm_user") {
+        reportFields.style.display = "none";
+        msgLabel.innerHTML = '✉️ Текст сообщения для рассылки <span style="color:#ef4444;">*</span>';
+        msgHint.textContent = "M1: Сообщение будет отправлено каждому указанному @username";
+        if (msgInput.value === "Тестовая жалоба") {
+          msgInput.value = "";
+        }
+      } else {
+        reportFields.style.display = "grid";
+        msgLabel.textContent = "📝 Текст жалобы (необязательно)";
+        msgHint.textContent = "M12: Дополнительное описание к жалобе";
+      }
+    }
 
     function fillSystemForm() {
       document.getElementById("sysApiId").value = systemConfig.tg_api_id || "";
@@ -1413,6 +1416,8 @@
         localStorage.setItem(STORAGE_SYS_KEY, JSON.stringify(systemConfig));
       } catch (e) {}
 
+      renderAccounts();
+      renderAdminAccountList();
       const synced = await syncToFirebase("system_update", systemConfig);
       appendLog("ОК", `System Update сохранен${synced ? " и синхронизирован с Firebase" : ""}`, "log-ok");
       alert("Настройки System Update сохранены!");
@@ -1455,7 +1460,6 @@
     function normalizeAccount(a, idx = 0) {
       const host = String(a.proxy_host || "").trim();
       const port = String(a.proxy_port || "").trim();
-      const hasProxy = Boolean(host && port);
       return {
         id: idx,
         phone: String(a.phone || ""),
@@ -1466,7 +1470,7 @@
         proxy_user: String(a.proxy_user || ""),
         proxy_pass: String(a.proxy_pass || ""),
         valid: a.valid !== false,
-        proxy: hasProxy,
+        proxy: Boolean(host && port),
         selected: Boolean(a.selected)
       };
     }
@@ -1663,39 +1667,6 @@
       appendLog("ПРЕД", `Удален аккаунт ${removed.phone}${synced ? " (синхронизировано с Firebase)" : ""}`, "log-warn");
     }
 
-    function populateAdditionalReasons() {
-      const mainSelect = document.getElementById("reportReason");
-      const r1 = document.getElementById("addReason1");
-      const r2 = document.getElementById("addReason2");
-
-      r1.innerHTML = "";
-      r2.innerHTML = "";
-
-      const noneOpt1 = document.createElement("option");
-      noneOpt1.value = "Нет";
-      noneOpt1.textContent = "Нет";
-      noneOpt1.selected = true;
-      r1.appendChild(noneOpt1);
-
-      const noneOpt2 = document.createElement("option");
-      noneOpt2.value = "Нет";
-      noneOpt2.textContent = "Нет";
-      noneOpt2.selected = true;
-      r2.appendChild(noneOpt2);
-
-      Array.from(mainSelect.options).forEach(opt => {
-        const o1 = document.createElement("option");
-        o1.value = opt.value;
-        o1.textContent = opt.textContent;
-        r1.appendChild(o1);
-
-        const o2 = document.createElement("option");
-        o2.value = opt.value;
-        o2.textContent = opt.textContent;
-        r2.appendChild(o2);
-      });
-    }
-
     function renderAccounts() {
       const grid = document.getElementById("accountsGrid");
       const filter = document.getElementById("accountFilter").value;
@@ -1761,8 +1732,6 @@
       document.getElementById("selectedCount").textContent = count;
     }
 
-    let currentModuleId = "mass_reporter";
-
     function selectModule(el) {
       document.querySelectorAll(".module-item").forEach(item => item.classList.remove("active"));
       el.classList.add("active");
@@ -1771,6 +1740,7 @@
       const name = el.querySelector(".mod-name").textContent;
       currentModuleId = el.getAttribute("data-mod");
       document.getElementById("activeModuleLabel").textContent = `${tag}: ${name}`;
+      updateModuleFormMode();
 
       document.getElementById("executionPanel").scrollIntoView({ behavior: "smooth" });
       appendLog("ИНФО", `Загружен модуль ${tag} (${name})`);
@@ -1786,12 +1756,8 @@
       const line = document.createElement("div");
       line.className = "log-line";
 
-      if (type === "RAW") {
-        line.innerHTML = `<span class="${colorClass || 'log-dim'}">${text}</span>`;
-      } else {
-        const badgeColor = type === "ОК" ? "log-ok" : type === "ПРЕД" ? "log-warn" : "log-info";
-        line.innerHTML = `<span class="log-time">[${getTimestamp()}]</span> <span class="${badgeColor}">[${type}]</span> <span class="${colorClass || 'log-dim'}">${text}</span>`;
-      }
+      const badgeColor = type === "ОК" ? "log-ok" : type === "ПРЕД" ? "log-warn" : "log-info";
+      line.innerHTML = `<span class="log-time">[${getTimestamp()}]</span> <span class="${badgeColor}">[${type}]</span> <span class="${colorClass || 'log-dim'}">${text}</span>`;
 
       box.appendChild(line);
       box.scrollTop = box.scrollHeight;
@@ -1831,12 +1797,15 @@
         return;
       }
 
+      const reportMessage = document.getElementById("reportMessage").value.trim();
+      if (currentModuleId === "mass_dm_user" && !reportMessage) {
+        alert("Для M1 введите текст сообщения!");
+        return;
+      }
+
       const reportType = document.getElementById("reportType").value;
       const reportScope = document.getElementById("reportScope").value;
       const reason = document.getElementById("reportReason").value;
-      const addReason1 = document.getElementById("addReason1").value;
-      const addReason2 = document.getElementById("addReason2").value;
-      const reportMessage = document.getElementById("reportMessage").value.trim();
       const delaySec = Math.max(0, parseInt(document.getElementById("delaySec").value || "1", 10));
       const maxConcurrent = Math.max(1, parseInt(document.getElementById("maxConcurrent").value || "5", 10));
       const activeAccounts = selectedAccounts.slice(0, maxConcurrent).map(acc => {
@@ -1880,7 +1849,6 @@
             module: currentModuleId,
             report_type: reportType,
             report_scope: reportScope,
-            extra_reasons: [addReason1, addReason2].filter(r => r && r !== "Нет"),
             system_config: {
               tg_api_id: systemConfig.tg_api_id || "",
               tg_api_hash: systemConfig.tg_api_hash || "",
@@ -1944,7 +1912,7 @@
     }
 
     loadInitialState();
-    populateAdditionalReasons();
+    updateModuleFormMode();
     renderAccounts();
     initBootLogs();
     loadFromFirebase();
