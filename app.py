@@ -45,7 +45,7 @@ def получить_аккаунты_из_firebase():
             return [a for a in ответ.values() if isinstance(a, dict)]
         return []
     except Exception as e:
-        print(f"[FIREBASE ERROR] {type(e).__name__}: {e}", flush=True)
+        print(f"[FIREBASE ACCOUNTS ERROR] {type(e).__name__}: {e}", flush=True)
         return []
 
 
@@ -55,7 +55,8 @@ def получить_system_update_из_firebase():
         resp.raise_for_status()
         ответ = resp.json()
         return ответ if isinstance(ответ, dict) else {}
-    except Exception:
+    except Exception as e:
+        print(f"[FIREBASE SYS ERROR] {type(e).__name__}: {e}", flush=True)
         return {}
 
 
@@ -69,28 +70,31 @@ def сопоставить_причину(текст_причины: str):
 
 def очистить_имя_цели(цель: str) -> str:
     очищенная = (цель or "").strip()
-    if "/t.me/" in очищенная:
-        части = очищенная.rstrip("/").split("/")
-        if части[-1].isdigit() and len(части) >= 2:
-            return части[-2]
-        return части[-1]
+    if очищенная.startswith("https://") or очищенная.startswith("http://"):
+        очищенная = очищенная.split("://", 1)[1]
+    if очищенная.startswith("t.me/") or очищенная.startswith("telegram.me/"):
+        части = [p for p in очищенная.split("/") if p]
+        if len(части) >= 2:
+            if части[-1].isdigit() and len(части) >= 3:
+                return части[-2]
+            return части[-1]
     return очищенная
 
 
 def собрать_прокси(объект_аккаунта: dict):
-    хост = (объект_аккаунта.get("proxy_host") or "").strip()
+    хост = str(объект_аккаунта.get("proxy_host") or "").strip()
     порт_raw = объект_аккаунта.get("proxy_port")
     if not хост or not порт_raw:
         return None
 
     try:
         порт = int(порт_raw)
-    except ValueError:
+    except (ValueError, TypeError):
         return None
 
-    тип = (объект_аккаунта.get("proxy_type") or "socks5").strip().lower()
-    пользователь = (объект_аккаунта.get("proxy_user") or "").strip() or None
-    пароль = (объект_аккаунта.get("proxy_pass") or "").strip() or None
+    тип = str(объект_аккаунта.get("proxy_type") or "socks5").strip().lower()
+    пользователь = str(объект_аккаунта.get("proxy_user") or "").strip() or None
+    пароль = str(объект_аккаунта.get("proxy_pass") or "").strip() or None
 
     if "http" in тип:
         return ("http", хост, порт, True, пользователь, пароль)
@@ -100,6 +104,7 @@ def собрать_прокси(объект_аккаунта: dict):
 
 
 async def выполнить_задачу_одной_сессии(
+    модуль,
     api_id,
     api_hash,
     объект_аккаунта,
@@ -108,16 +113,27 @@ async def выполнить_задачу_одной_сессии(
     текст_сообщения,
     задержка_сек,
 ):
-    телефон = str(объект_аккаунта.get("phone", "Аккаунт"))
-    строка_сессии = (объект_аккаунта.get("session_string") or "").strip()
+    телефон = str(объект_аккаунта.get("phone") or "Аккаунт")
+    строка_сессии = str(объект_аккаунта.get("session_string") or "").strip()
     прокси = собрать_прокси(объект_аккаунта)
     журнал_аккаунта = []
     отправлено = 0
     ошибок = 0
 
     if not строка_сессии:
-        msg = f"[{телефон}] Не найдена строка сессии"
+        msg = f"[{телефон}] Не найдена строка сессии (укажите TG_SESSION_STRING в System Update или Render Env)"
         print(f"[SESSION ERROR] {msg}", flush=True)
+        return {
+            "phone": телефон,
+            "connected": False,
+            "sent": 0,
+            "failed": len(список_целей),
+            "logs": [msg],
+        }
+
+    if модуль == "mass_dm_user" and not str(текст_сообщения or "").strip():
+        msg = f"[{телефон}] Введите текст сообщения для отправки"
+        print(f"[DM ERROR] {msg}", flush=True)
         return {
             "phone": телефон,
             "connected": False,
@@ -148,30 +164,40 @@ async def выполнить_задачу_одной_сессии(
 
         режим_сети = f"прокси {прокси[0]}://{прокси[1]}:{прокси[2]}" if прокси else "прямое подключение"
         журнал_аккаунта.append(f"[{телефон}] Подключено ({режим_сети})")
-        print(f"[CONNECTED] {телефон} via {режим_сети}", flush=True)
+        print(f"[CONNECTED] {телефон} via {режим_сети} (module={модуль})", flush=True)
 
         объект_причины = сопоставить_причину(текст_причины)
 
         for индекс, цель in enumerate(список_целей, start=1):
-            журнал_аккаунта.append(f"[{телефон}] [{индекс}/{len(список_целей)}] {цель}")
+            цель_очищ = очистить_имя_цели(цель)
+            журнал_аккаунта.append(f"[{телефон}] [{индекс}/{len(список_целей)}] {цель_очищ}")
             try:
-                сущность = await клиент.get_entity(очистить_имя_цели(цель))
-                await клиент(
-                    ReportPeerRequest(
-                        peer=сущность,
-                        reason=объект_причины,
-                        message=текст_сообщения or "",
+                сущность = await клиент.get_entity(цель_очищ)
+
+                if модуль == "mass_dm_user":
+                    await клиент.send_message(сущность, str(текст_сообщения))
+                    отправлено += 1
+                    ok_msg = f"[{телефон}] Сообщение отправлено -> {цель_очищ}"
+                    журнал_аккаунта.append(ok_msg)
+                    print(f"[DM OK] {ok_msg}", flush=True)
+                else:
+                    await клиент(
+                        ReportPeerRequest(
+                            peer=сущность,
+                            reason=объект_причины,
+                            message=str(текст_сообщения or ""),
+                        )
                     )
-                )
-                отправлено += 1
-                ok_msg = f"[{телефон}] Жалоба отправлена — {текст_причины.lower()}"
-                журнал_аккаунта.append(ok_msg)
-                print(f"[REPORT OK] {ok_msg} -> {цель}", flush=True)
+                    отправлено += 1
+                    ok_msg = f"[{телефон}] Жалоба отправлена — {str(текст_причины).lower()}"
+                    журнал_аккаунта.append(ok_msg)
+                    print(f"[REPORT OK] {ok_msg} -> {цель_очищ}", flush=True)
+
             except Exception as ошибка:
                 ошибок += 1
-                err_msg = f"[{телефон}] Ошибка для {цель}: {type(ошибка).__name__}: {str(ошибка)}"
+                err_msg = f"[{телефон}] Ошибка для {цель_очищ}: {type(ошибка).__name__}: {str(ошибка)}"
                 журнал_аккаунта.append(err_msg)
-                print(f"[REPORT ERR] {err_msg}", flush=True)
+                print(f"[TASK ERR] {err_msg}", flush=True)
 
             if задержка_сек > 0 and индекс < len(список_целей):
                 await asyncio.sleep(задержка_сек)
@@ -197,6 +223,7 @@ async def выполнить_задачу_одной_сессии(
 
 
 async def выполнить_пакет_сессий(
+    модуль,
     api_id,
     api_hash,
     активные_аккаунты,
@@ -213,6 +240,7 @@ async def выполнить_пакет_сессий(
         пакет = активные_аккаунты[i:i + безопасный_пакет]
         задачи = [
             выполнить_задачу_одной_сессии(
+                модуль=модуль,
                 api_id=api_id,
                 api_hash=api_hash,
                 объект_аккаунта=аккаунт,
@@ -254,12 +282,12 @@ def статус_апи():
 @app.route("/api/execute", methods=["POST"])
 def выполнить_модуль_апи():
     данные = request.get_json(silent=True) or {}
-    модуль = (данные.get("module") or "mass_reporter").strip()
+    модуль = str(данные.get("module") or "mass_reporter").strip()
 
-    if модуль != "mass_reporter":
+    if модуль not in ("mass_reporter", "mass_dm_user"):
         return jsonify({
             "ok": False,
-            "error": f"Модуль '{модуль}' пока не реализован на сервере. Доступен 'mass_reporter' (M12).",
+            "error": f"Модуль '{модуль}' пока не реализован на сервере. Доступны M1 (mass_dm_user) и M12 (mass_reporter).",
         }), 400
 
     sys_req = данные.get("system_config") if isinstance(данные.get("system_config"), dict) else {}
@@ -294,9 +322,9 @@ def выполнить_модуль_апи():
     нормализованные_аккаунты = []
     for аккаунт in запрошенные_аккаунты:
         if isinstance(аккаунт, dict):
-            сессия = (аккаунт.get("session_string") or резервная_сессия).strip()
+            сессия = str(аккаунт.get("session_string") or резервная_сессия).strip()
             нормализованные_аккаунты.append({
-                "phone": аккаунт.get("phone", "Аккаунт"),
+                "phone": аккаунт.get("phone") or "Аккаунт",
                 "session_string": сессия,
                 "proxy_type": аккаунт.get("proxy_type") or fb_sys.get("proxy_type") or "",
                 "proxy_host": аккаунт.get("proxy_host") or fb_sys.get("proxy_host") or "",
@@ -326,8 +354,8 @@ def выполнить_модуль_апи():
     if not цели:
         return jsonify({"ok": False, "error": "Укажите хотя бы одну цель."}), 400
 
-    причина = данные.get("reason", "Нарушение авторских прав")
-    сообщение = данные.get("message", "")
+    причина = str(данные.get("reason") or "Нарушение авторских прав")
+    сообщение = str(данные.get("message") or "")
     задержка = max(0, int(данные.get("delay", 1) or 0))
     макс_одновременно = max(1, min(10, int(данные.get("max_concurrent", 5) or 5)))
 
@@ -338,6 +366,7 @@ def выполнить_модуль_апи():
     try:
         результаты = цикл_событий.run_until_complete(
             выполнить_пакет_сессий(
+                модуль=модуль,
                 api_id=api_id,
                 api_hash=api_hash,
                 активные_аккаунты=нормализованные_аккаунты,
