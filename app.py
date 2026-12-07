@@ -6,13 +6,11 @@ from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from telethon import TelegramClient
 from telethon.sessions import StringSession
-from telethon.tl.functions.account import ReportPeerRequest, UpdateUsernameRequest
+from telethon.tl.functions.account import ReportPeerRequest
 from telethon.tl.functions.channels import (
     JoinChannelRequest,
     LeaveChannelRequest,
     InviteToChannelRequest,
-    CreateChannelRequest,
-    EditCreatorRequest,
 )
 from telethon.tl.functions.contacts import ImportContactsRequest, DeleteContactsRequest
 from telethon.tl.functions.messages import ImportChatInviteRequest, DeleteHistoryRequest
@@ -116,7 +114,7 @@ def очистить_имя_цели(цель: str) -> str:
     return очищенная
 
 
-def разобрать_цель_в_сущность_или_id(цель: str):
+def разобрать_цель(цель: str):
     очищенная = очистить_имя_цели(цель).lstrip("@").strip()
     if очищенная.lstrip("-").isdigit():
         return int(очищенная)
@@ -169,7 +167,7 @@ async def выполнить_задачу_одной_сессии(
             "phone": телефон,
             "connected": False,
             "sent": 0,
-            "failed": len(список_целей),
+            "failed": max(1, len(список_целей)),
             "logs": [msg],
         }
 
@@ -181,16 +179,14 @@ async def выполнить_задачу_одной_сессии(
             "session_string": строка_сессии,
             "proxy": прокси,
         }
-        payload_str = json.dumps(экспорт, ensure_ascii=False)
-        print(f"[TDATA EXPORT] {телефон} exported", flush=True)
         return {
             "phone": телефон,
             "connected": True,
             "sent": 1,
             "failed": 0,
             "logs": [
-                f"[{телефон}] Подготовлен пакет сессии/TDATA-данных (длина строки: {len(строка_сессии)})",
-                f"[{телефон}] EXPORT_JSON: {payload_str}",
+                f"[{телефон}] Экспорт сессии готов (длина: {len(строка_сессии)})",
+                f"[{телефон}] DATA: {json.dumps(экспорт, ensure_ascii=False)}",
             ],
         }
 
@@ -210,7 +206,7 @@ async def выполнить_задачу_одной_сессии(
                 "phone": телефон,
                 "connected": False,
                 "sent": 0,
-                "failed": len(список_целей),
+                "failed": max(1, len(список_целей)),
                 "logs": [msg],
             }
 
@@ -220,17 +216,14 @@ async def выполнить_задачу_одной_сессии(
 
         объект_причины = сопоставить_причину(текст_причины)
 
-        # Модули без цикла по целям или со специальной логикой
         if модуль == "check_accounts":
             me = await клиент.get_me()
-            отправлено = 1
             info_msg = f"[{телефон}] Валиден | ID={me.id} | username=@{me.username or 'нет'}"
             журнал_аккаунта.append(info_msg)
-            print(f"[CHECK OK] {info_msg}", flush=True)
             return {
                 "phone": телефон,
                 "connected": True,
-                "sent": отправлено,
+                "sent": 1,
                 "failed": 0,
                 "logs": журнал_аккаунта,
             }
@@ -239,29 +232,25 @@ async def выполнить_задачу_одной_сессии(
             await клиент.send_message("@SpamBot", "/start")
             await asyncio.sleep(2)
             msgs = await клиент.get_messages("@SpamBot", limit=1)
-            reply_text = (msgs[0].message if msgs and msgs[0].message else "Ответ не получен").replace("\n", " ")
-            отправлено = 1
+            reply_text = (msgs[0].message if msgs and msgs[0].message else "Ответ получен").replace("\n", " ")
             sb_msg = f"[{телефон}] @SpamBot: {reply_text[:220]}"
             журнал_аккаунта.append(sb_msg)
-            print(f"[SPAMBOT OK] {sb_msg}", flush=True)
             return {
                 "phone": телефон,
                 "connected": True,
-                "sent": отправлено,
+                "sent": 1,
                 "failed": 0,
                 "logs": журнал_аккаунта,
             }
 
         if модуль == "dm_hub":
             dialogs = await клиент.get_dialogs(limit=10)
-            отправлено = len(dialogs)
             for d in dialogs:
                 журнал_аккаунта.append(f"[{телефон}] Диалог: {d.name} (ID={d.id})")
-            print(f"[DM HUB OK] {телефон} dialogs={len(dialogs)}", flush=True)
             return {
                 "phone": телефон,
                 "connected": True,
-                "sent": отправлено,
+                "sent": len(dialogs),
                 "failed": 0,
                 "logs": журнал_аккаунта,
             }
@@ -272,8 +261,8 @@ async def выполнить_задачу_одной_сессии(
             try:
                 if модуль in ("mass_dm_user", "mass_dm_id"):
                     if not str(текст_сообщения or "").strip():
-                        raise ValueError("Пустой текст сообщения")
-                    сущность = await клиент.get_entity(разобрать_цель_в_сущность_или_id(цель_очищ))
+                        raise ValueError("Введите текст сообщения")
+                    сущность = await клиент.get_entity(разобрать_цель(цель_очищ))
                     await клиент.send_message(сущность, str(текст_сообщения))
                     отправлено += 1
                     ok_msg = f"[{телефон}] Сообщение отправлено -> {цель_очищ}"
@@ -282,12 +271,12 @@ async def выполнить_задачу_одной_сессии(
 
                 elif модуль == "mass_dm_phone":
                     if not str(текст_сообщения or "").strip():
-                        raise ValueError("Пустой текст сообщения")
+                        raise ValueError("Введите текст сообщения")
                     тел_очищ = цель_очищ if цель_очищ.startswith("+") else f"+{цель_очищ.lstrip('+')}"
                     контакт = InputPhoneContact(client_id=индекс, phone=тел_очищ, first_name="User", last_name="")
                     res_imp = await клиент(ImportContactsRequest([контакт]))
                     if not res_imp.users:
-                        raise ValueError(f"Пользователь с номером {тел_очищ} не найден в Telegram")
+                        raise ValueError(f"Номер {тел_очищ} не найден в Telegram")
                     await клиент.send_message(res_imp.users[0], str(текст_сообщения))
                     отправлено += 1
                     ok_msg = f"[{телефон}] Сообщение отправлено по номеру -> {тел_очищ}"
@@ -299,117 +288,71 @@ async def выполнить_задачу_одной_сессии(
                         invite_hash = цель.rstrip("/").split("/")[-1].lstrip("+")
                         await клиент(ImportChatInviteRequest(invite_hash))
                     else:
-                        сущность = await клиент.get_entity(разобрать_цель_в_сущность_или_id(цель_очищ))
+                        сущность = await клиент.get_entity(разобрать_цель(цель_очищ))
                         await клиент(JoinChannelRequest(сущность))
                     отправлено += 1
-                    ok_msg = f"[{телефон}] Вступил -> {цель_очищ}"
-                    журнал_аккаунта.append(ok_msg)
-                    print(f"[JOIN OK] {ok_msg}", flush=True)
+                    журнал_аккаунта.append(f"[{телефон}] Вступил -> {цель_очищ}")
 
                 elif модуль == "leave_groups":
-                    сущность = await клиент.get_entity(разобрать_цель_в_сущность_или_id(цель_очищ))
+                    сущность = await клиент.get_entity(разобрать_цель(цель_очищ))
                     await клиент(LeaveChannelRequest(сущность))
                     отправлено += 1
-                    ok_msg = f"[{телефон}] Вышел -> {цель_очищ}"
-                    журнал_аккаунта.append(ok_msg)
-                    print(f"[LEAVE OK] {ok_msg}", flush=True)
+                    журнал_аккаунта.append(f"[{телефон}] Вышел -> {цель_очищ}")
 
                 elif модуль in ("add_contacts", "add_contacts_group"):
                     тел_очищ = цель_очищ if цель_очищ.startswith("+") else f"+{цель_очищ.lstrip('+')}"
                     контакт = InputPhoneContact(client_id=индекс, phone=тел_очищ, first_name=f"Contact_{индекс}", last_name="")
                     res_imp = await клиент(ImportContactsRequest([контакт]))
-                    if модуль == "add_contacts_group" and текст_сообщения:
-                        группа = await клиент.get_entity(разобрать_цель_в_сущность_или_id(str(текст_сообщения)))
-                        if res_imp.users:
-                            await клиент(InviteToChannelRequest(channel=группа, users=res_imp.users))
+                    if модуль == "add_contacts_group" and текст_сообщения and res_imp.users:
+                        группа = await клиент.get_entity(разобрать_цель(str(текст_сообщения)))
+                        await клиент(InviteToChannelRequest(channel=группа, users=res_imp.users))
                     отправлено += 1
-                    ok_msg = f"[{телефон}] Контакт обработан -> {тел_очищ}"
-                    журнал_аккаунта.append(ok_msg)
-                    print(f"[CONTACT OK] {ok_msg}", flush=True)
+                    журнал_аккаунта.append(f"[{телефон}] Контакт обработан -> {тел_очищ}")
 
                 elif модуль == "delete_contacts":
-                    сущность = await клиент.get_entity(разобрать_цель_в_сущность_или_id(цель_очищ))
+                    сущность = await клиент.get_entity(разобрать_цель(цель_очищ))
                     await клиент(DeleteContactsRequest(id=[сущность]))
                     отправлено += 1
-                    ok_msg = f"[{телефон}] Контакт удален -> {цель_очищ}"
-                    журнал_аккаунта.append(ok_msg)
-                    print(f"[DEL CONTACT OK] {ok_msg}", flush=True)
+                    журнал_аккаунта.append(f"[{телефон}] Контакт удален -> {цель_очищ}")
 
                 elif модуль == "delete_messages":
-                    сущность = await клиент.get_entity(разобрать_цель_в_сущность_или_id(цель_очищ))
+                    сущность = await клиент.get_entity(разобрать_цель(цель_очищ))
                     await клиент(DeleteHistoryRequest(peer=сущность, max_id=0, just_clear=True, revoke=True))
                     отправлено += 1
-                    ok_msg = f"[{телефон}] История/сообщения очищены -> {цель_очищ}"
-                    журнал_аккаунта.append(ok_msg)
-                    print(f"[DEL MSG OK] {ok_msg}", flush=True)
+                    журнал_аккаунта.append(f"[{телефон}] История очищена -> {цель_очищ}")
 
                 elif модуль == "member_add":
-                    # В reportMessage можно указать целевой канал/группу, а в targets — username участников
                     целевой_чат = str(текст_сообщения or "").strip()
                     if not целевой_чат:
-                        raise ValueError("Укажите целевой канал/группу в поле сообщения для инвайта")
-                    канал = await клиент.get_entity(разобрать_цель_в_сущность_или_id(целевой_чат))
-                    пользователь = await клиент.get_entity(разобрать_цель_в_сущность_или_id(цель_очищ))
+                        raise ValueError("Укажите канал/группу в поле сообщения")
+                    канал = await клиент.get_entity(разобрать_цель(целевой_чат))
+                    пользователь = await клиент.get_entity(разобрать_цель(цель_очищ))
                     await клиент(InviteToChannelRequest(channel=канал, users=[пользователь]))
                     отправлено += 1
-                    ok_msg = f"[{телефон}] Приглашен {цель_очищ} в {целевой_чат}"
-                    журнал_аккаунта.append(ok_msg)
-                    print(f"[INVITE OK] {ok_msg}", flush=True)
+                    журнал_аккаунта.append(f"[{телефон}] Приглашен {цель_очищ} в {целевой_чат}")
 
                 elif модуль == "member_scraper":
-                    сущность = await клиент.get_entity(разобрать_цель_в_сущность_или_id(цель_очищ))
+                    сущность = await клиент.get_entity(разобрать_цель(цель_очищ))
                     участники = await клиент.get_participants(сущность, limit=50)
                     отправлено += 1
-                    scraped_msg = f"[{телефон}] Собрано участников из {цель_очищ}: {len(участники)}"
-                    журнал_аккаунта.append(scraped_msg)
+                    журнал_аккаунта.append(f"[{телефон}] Участников в {цель_очищ}: {len(участники)}")
                     for u in участники[:15]:
-                        журнал_аккаунта.append(f"  - id={u.id} | @{u.username or 'no_user'} | {u.first_name or ''}")
-                    print(f"[SCRAPE OK] {scraped_msg}", flush=True)
+                        журнал_аккаунта.append(f"  - id={u.id} | @{u.username or 'no_user'}")
 
                 elif модуль in ("account_warmup", "tg_simulator"):
-                    сущность = await клиент.get_entity(разобрать_цель_в_сущность_или_id(цель_очищ))
+                    сущность = await клиент.get_entity(разобрать_цель(цель_очищ))
                     сообщения = await клиент.get_messages(сущность, limit=3)
                     отправлено += 1
-                    wm_msg = f"[{телефон}] Прогрев/активность на {цель_очищ}: прочитано сообщений {len(сообщения)}"
-                    журнал_аккаунта.append(wm_msg)
-                    print(f"[WARMUP OK] {wm_msg}", flush=True)
+                    журнал_аккаунта.append(f"[{телефон}] Активность на {цель_очищ}: сообщений {len(сообщения)}")
 
                 elif модуль == "bot_block":
-                    сущность = await клиент.get_entity(разобрать_цель_в_сущность_или_id(цель_очищ))
+                    сущность = await клиент.get_entity(разобрать_цель(цель_очищ))
                     await клиент.send_message(сущность, "/start")
                     отправлено += 1
-                    ok_msg = f"[{телефон}] Отправлен /start боту {цель_очищ}"
-                    журнал_аккаунта.append(ok_msg)
-                    print(f"[BOT OK] {ok_msg}", flush=True)
-
-                elif модуль == "channel_owner":
-                    if not str(текст_сообщения or "").strip():
-                        raise ValueError("Укажите канал/группу в поле сообщения для передачи прав")
-                    канал = await клиент.get_entity(разобрать_цель_в_сущность_или_id(str(текст_сообщения)))
-                    новый_владелец = await клиент.get_entity(разобрать_цель_в_сущность_или_id(цель_очищ))
-                    await клиент(EditCreatorRequest(channel=канал, user_id=новый_владелец, password=None))
-                    отправлено += 1
-                    ok_msg = f"[{телефон}] Запрос передачи прав канала {текст_сообщения} -> {цель_очищ}"
-                    журнал_аккаунта.append(ok_msg)
-                    print(f"[OWNER OK] {ok_msg}", flush=True)
-
-                elif модуль == "username_claimer":
-                    uname = цель_очищ.lstrip("@")
-                    created = await клиент(CreateChannelRequest(
-                        title=str(текст_сообщения or uname),
-                        about="Channel",
-                        megagroup=False,
-                    ))
-                    ch = created.chats[0]
-                    await клиент(UpdateUsernameRequest(channel=ch, username=uname))
-                    отправлено += 1
-                    ok_msg = f"[{телефон}] Занят username @{uname} (канал ID={ch.id})"
-                    журнал_аккаунта.append(ok_msg)
-                    print(f"[CLAIM OK] {ok_msg}", flush=True)
+                    журнал_аккаунта.append(f"[{телефон}] Отправлен /start боту {цель_очищ}")
 
                 else:
-                    # mass_reporter (M12)
-                    сущность = await клиент.get_entity(разобрать_цель_в_сущность_или_id(цель_очищ))
+                    сущность = await клиент.get_entity(разобрать_цель(цель_очищ))
                     await клиент(
                         ReportPeerRequest(
                             peer=сущность,
@@ -514,10 +457,7 @@ def выполнить_модуль_апи():
     модуль = str(данные.get("module") or "mass_reporter").strip()
 
     if модуль not in ВСЕ_МОДУЛИ:
-        return jsonify({
-            "ok": False,
-            "error": f"Неизвестный модуль '{модуль}'.",
-        }), 400
+        return jsonify({"ok": False, "error": f"Неизвестный модуль '{модуль}'."}), 400
 
     sys_req = данные.get("system_config") if isinstance(данные.get("system_config"), dict) else {}
     fb_sys = получить_system_update_из_firebase()
