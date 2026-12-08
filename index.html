@@ -915,9 +915,26 @@
           </div>
         </div>
 
-        <div id="nonReporterMessageField" style="display:none;" class="form-group">
-          <label class="form-label" id="altMessageLabel">Текст сообщения / цель</label>
-          <input type="text" class="form-control" id="altMessageInput" maxlength="100" placeholder="Введите текст или @канал..." />
+        <div id="nonReporterMessageField" style="display:none; flex-direction:column; gap:10px;">
+          <div class="form-group">
+            <label class="form-label" id="altMessageLabel">Текст сообщения / цель</label>
+            <textarea
+              class="form-control"
+              rows="5"
+              id="altMessageInput"
+              maxlength="2000"
+              placeholder="Введите текст или чек-лист (каждый пункт с новой строки)..."
+            ></textarea>
+          </div>
+
+          <div class="threads-header" id="checklistToggleRow">
+            <span>☑️ Отправлять как Чек-лист (Checklist)</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="checklistModeEnabled" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <span class="form-hint" id="checklistHint">1-я строка — заголовок, остальные строки — пункты списка (или укажите @канал для инвайта).</span>
         </div>
 
         <div class="form-group">
@@ -1127,10 +1144,13 @@
       document.getElementById("activeModuleTitle").textContent = titleText;
 
       const isReporter = currentModuleId === "mass_reporter";
+      const isDmModule = ["mass_dm_user", "mass_dm_phone", "mass_dm_id"].includes(currentModuleId);
       document.getElementById("reporterSpecificFields").style.display = isReporter ? "flex" : "none";
       document.getElementById("nonReporterMessageField").style.display = isReporter ? "none" : "flex";
       document.getElementById("altMessageLabel").textContent =
-        currentModuleId === "member_add" ? "Целевой канал / группа" : "Текст сообщения";
+        currentModuleId === "member_add" ? "Целевой канал / группа" : "Текст сообщения / Чек-лист";
+      document.getElementById("checklistToggleRow").style.display = isDmModule ? "flex" : "none";
+      document.getElementById("checklistHint").style.display = isDmModule ? "block" : "none";
       appendLog("ИНФО", `Выбран модуль: ${titleText}`);
     }
 
@@ -1506,10 +1526,12 @@
       }
 
       const isReporter = currentModuleId === "mass_reporter";
+      const checklistMode = !isReporter && document.getElementById("checklistModeEnabled").checked;
+      const maxLen = checklistMode ? 2000 : 100;
       const message = (isReporter
         ? document.getElementById("reportMessage").value
         : document.getElementById("altMessageInput").value
-      ).trim().slice(0, 100);
+      ).trim().slice(0, maxLen);
 
       if (["mass_dm_user", "mass_dm_phone", "mass_dm_id", "member_add"].includes(currentModuleId) && !message) {
         return alert("Заполните текст сообщения или целевой чат!");
@@ -1547,7 +1569,7 @@
         document.getElementById("metricTime").textContent = formatTime(elapsed);
       }, 1000);
 
-      appendLog("ИНФО", `Запуск [${currentModuleId}] | аккаунтов: ${activeAccounts.length} | целей: ${targets.length} | причин: ${reasons.length}`);
+      appendLog("ИНФО", `Запуск [${currentModuleId}]${checklistMode ? " [Чек-лист]" : ""} | аккаунтов: ${activeAccounts.length} | целей: ${targets.length}`);
 
       try {
         const res = await fetch("/api/execute", {
@@ -1555,6 +1577,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             module: currentModuleId,
+            checklist_mode: checklistMode,
             reasons,
             reason: reasons[0],
             message_mode: messageMode,
