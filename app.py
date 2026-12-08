@@ -1,8 +1,10 @@
 import os
 import re
 import time
+import uuid
 import random
 import asyncio
+import threading
 import json
 import requests
 from flask import Flask, request, jsonify, send_from_directory
@@ -34,6 +36,9 @@ app = Flask(__name__)
 CORS(app)
 
 URL_БАЗЫ_FIREBASE = "https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app"
+
+JOBS = {}
+JOBS_LOCK = threading.Lock()
 
 КАРТА_ПРИЧИН = {
     "спам": InputReportReasonSpam(),
@@ -201,7 +206,31 @@ async def получить_id_сообщений_для_жалобы(клиен�
     return []
 
 
+def обновить_состояние_джоба(job_id: str, new_logs=None, sent_delta=0, failed_delta=0, connected_delta=0, status=None, error=None):
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+        if not job:
+            return
+        if new_logs:
+            job["logs"].extend(new_logs)
+        job["total_sent"] += int(sent_delta or 0)
+        job["total_failed"] += int(failed_delta or 0)
+        job["connected_accounts"] += int(connected_delta or 0)
+        if status:
+            job["status"] = status
+        if error:
+            job["error"] = error
+        job["updated_at"] = time.time()
+
+
+def джоб_остановлен(job_id: str) -> bool:
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+        return bool(job and job.get("stop_requested"))
+
+
 async def выполнить_задачу_одной_сессии(
+    job_id,
     модуль,
     api_id,
     api_hash,
@@ -219,25 +248,22 @@ async def выполнить_задачу_одной_сессии(
     телефон = str(объект_аккаунта.get("phone") or "Аккаунт")
     строка_сессии = str(объект_аккаунта.get("session_string") or "").strip()
     прокси = собрать_прокси(объект_аккаунта)
-    журнал_аккаунта = []
     отправлено = 0
     ошибок = 0
     подключено = False
 
-    if задержка_старта_сек > 0:
-        журнал_аккаунта.append(f"[{телефон}] Ожидание потока: {задержка_старта_сек}с")
+    if задержка_старта_сек > 0 and not джоб_остановлен(job_id):
+        обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] Ожидание потока: {задержка_старта_сек}с"])
         await asyncio.sleep(задержка_старта_сек)
+
+    if джоб_остановлен(job_id):
+        return {"phone": телефон, "connected": False, "sent": 0, "failed": 0}
 
     if not строка_сессии:
         msg = f"[{телефон}] Не найдена строка сессии"
-        print(f"[SESSION ERROR] {msg}", flush=True)
-        return {
-            "phone": телефон,
-            "connected": False,
-            "sent": 0,
-            "failed": max(1, len(список_целей)),
-            "logs": [msg],
-        }
+        ошибок = max(1, len(список_целей))
+        обновить_состояние_джоба(job_id, new_logs=[msg], failed_delta=ошибок)
+        return {"phone": телефон, "connected": False, "sent": 0, "failed": ошибок}
 
     if модуль == "session_tdata":
         экспорт = {
@@ -247,16 +273,16 @@ async def выполнить_задачу_одной_сессии(
             "session_string": строка_сессии,
             "proxy": прокси,
         }
-        return {
-            "phone": телефон,
-            "connected": True,
-            "sent": 1,
-            "failed": 0,
-            "logs": [
+        обновить_состояние_джоба(
+            job_id,
+            new_logs=[
                 f"[{телефон}] Экспорт сессии готов (длина: {len(строка_сессии)})",
                 f"[{телефон}] DATA: {json.dumps(экспорт, ensure_ascii=False)}",
             ],
-        }
+            sent_delta=1,
+            connected_delta=1,
+        )
+        return {"phone": телефон, "connected": True, "sent": 1, "failed": 0}
 
     клиент = None
     try:
@@ -270,31 +296,23 @@ async def выполнить_задачу_одной_сессии(
         if not await клиент.is_user_authorized():
             await клиент.disconnect()
             msg = f"[{телефон}] Сессия не авторизована или устарела"
-            print(f"[AUTH ERROR] {msg}", flush=True)
-            return {
-                "phone": телефон,
-                "connected": False,
-                "sent": 0,
-                "failed": max(1, len(список_целей)),
-                "logs": [msg],
-            }
+            ошибок = max(1, len(список_целей))
+            обновить_состояние_джоба(job_id, new_logs=[msg], failed_delta=ошибок)
+            return {"phone": телефон, "connected": False, "sent": 0, "failed": ошибок}
 
         подключено = True
         режим_сети = f"прокси {прокси[0]}://{прокси[1]}:{прокси[2]}" if прокси else "прямое подключение"
-        журнал_аккаунта.append(f"[{телефон}] Подключено ({режим_сети}) | модуль: {модуль}")
-        print(f"[CONNECTED] {телефон} via {режим_сети} (module={модуль})", flush=True)
+        обновить_состояние_джоба(
+            job_id,
+            new_logs=[f"[{телефон}] Подключено ({режим_сети}) | модуль: {модуль}"],
+            connected_delta=1,
+        )
 
         if модуль == "check_accounts":
             me = await клиент.get_me()
             info_msg = f"[{телефон}] Валиден | ID={me.id} | username=@{me.username or 'нет'}"
-            журнал_аккаунта.append(info_msg)
-            return {
-                "phone": телефон,
-                "connected": True,
-                "sent": 1,
-                "failed": 0,
-                "logs": журнал_аккаунта,
-            }
+            обновить_состояние_джоба(job_id, new_logs=[info_msg], sent_delta=1)
+            return {"phone": телефон, "connected": True, "sent": 1, "failed": 0}
 
         if модуль == "spambot_check":
             await клиент.send_message("@SpamBot", "/start")
@@ -302,36 +320,24 @@ async def выполнить_задачу_одной_сессии(
             msgs = await клиент.get_messages("@SpamBot", limit=1)
             reply_text = (msgs[0].message if msgs and msgs[0].message else "Ответ получен").replace("\n", " ")
             sb_msg = f"[{телефон}] @SpamBot: {reply_text[:220]}"
-            журнал_аккаунта.append(sb_msg)
-            return {
-                "phone": телефон,
-                "connected": True,
-                "sent": 1,
-                "failed": 0,
-                "logs": журнал_аккаунта,
-            }
+            обновить_состояние_джоба(job_id, new_logs=[sb_msg], sent_delta=1)
+            return {"phone": телефон, "connected": True, "sent": 1, "failed": 0}
 
         if модуль == "dm_hub":
             dialogs = await клиент.get_dialogs(limit=10)
-            for d in dialogs:
-                журнал_аккаунта.append(f"[{телефон}] Диалог: {d.name} (ID={d.id})")
-            return {
-                "phone": телефон,
-                "connected": True,
-                "sent": len(dialogs),
-                "failed": 0,
-                "logs": журнал_аккаунта,
-            }
+            lines = [f"[{телефон}] Диалог: {d.name} (ID={d.id})" for d in dialogs]
+            обновить_состояние_джоба(job_id, new_logs=lines, sent_delta=len(dialogs))
+            return {"phone": телефон, "connected": True, "sent": len(dialogs), "failed": 0}
 
         причины_задачи = список_причин if список_причин else ["I don't like it"]
         снят_из_за_флуда = False
 
         for индекс, цель in enumerate(список_целей, start=1):
-            if снят_из_за_флуда:
+            if джоб_остановлен(job_id) or снят_из_за_флуда:
                 break
 
             цель_разобранная, msg_id_из_ссылки = разобрать_ссылку_или_цель(цель)
-            журнал_аккаунта.append(f"[{телефон}] [{индекс}/{len(список_целей)}] {цель}")
+            обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] [{индекс}/{len(список_целей)}] {цель}"])
 
             try:
                 if модуль in ("mass_dm_user", "mass_dm_id"):
@@ -341,7 +347,7 @@ async def выполнить_задачу_одной_сессии(
                     сущность = await клиент.get_entity(цель_разобранная)
                     await клиент.send_message(сущность, применить_spintax(базовый_текст))
                     отправлено += 1
-                    журнал_аккаунта.append(f"[{телефон}] Сообщение отправлено -> {цель}")
+                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] Сообщение отправлено -> {цель}"], sent_delta=1)
 
                 elif модуль == "mass_dm_phone":
                     базовый_текст = str(текст_сообщения or "").strip()
@@ -355,7 +361,7 @@ async def выполнить_задачу_одной_сессии(
                         raise ValueError(f"Номер {тел_очищ} не найден в Telegram")
                     await клиент.send_message(res_imp.users[0], применить_spintax(базовый_текст))
                     отправлено += 1
-                    журнал_аккаунта.append(f"[{телефон}] Сообщение отправлено по номеру -> {тел_очищ}")
+                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] Сообщение отправлено по номеру -> {тел_очищ}"], sent_delta=1)
 
                 elif модуль == "join_groups":
                     if "joinchat/" in цель or "/+" in цель:
@@ -365,13 +371,13 @@ async def выполнить_задачу_одной_сессии(
                         сущность = await клиент.get_entity(цель_разобранная)
                         await клиент(JoinChannelRequest(сущность))
                     отправлено += 1
-                    журнал_аккаунта.append(f"[{телефон}] Вступил -> {цель}")
+                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] Вступил -> {цель}"], sent_delta=1)
 
                 elif модуль == "leave_groups":
                     сущность = await клиент.get_entity(цель_разобранная)
                     await клиент(LeaveChannelRequest(сущность))
                     отправлено += 1
-                    журнал_аккаунта.append(f"[{телефон}] Вышел -> {цель}")
+                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] Вышел -> {цель}"], sent_delta=1)
 
                 elif модуль in ("add_contacts", "add_contacts_group"):
                     тел_очищ = str(цель_разобранная)
@@ -383,19 +389,19 @@ async def выполнить_задачу_одной_сессии(
                         группа = await клиент.get_entity(группа_цель)
                         await клиент(InviteToChannelRequest(channel=группа, users=res_imp.users))
                     отправлено += 1
-                    журнал_аккаунта.append(f"[{телефон}] Контакт обработан -> {тел_очищ}")
+                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] Контакт обработан -> {тел_очищ}"], sent_delta=1)
 
                 elif модуль == "delete_contacts":
                     сущность = await клиент.get_entity(цель_разобранная)
                     await клиент(DeleteContactsRequest(id=[сущность]))
                     отправлено += 1
-                    журнал_аккаунта.append(f"[{телефон}] Контакт удален -> {цель}")
+                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] Контакт удален -> {цель}"], sent_delta=1)
 
                 elif модуль == "delete_messages":
                     сущность = await клиент.get_entity(цель_разобранная)
                     await клиент(DeleteHistoryRequest(peer=сущность, max_id=0, just_clear=True, revoke=True))
                     отправлено += 1
-                    журнал_аккаунта.append(f"[{телефон}] История очищена -> {цель}")
+                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] История очищена -> {цель}"], sent_delta=1)
 
                 elif модуль == "member_add":
                     целевой_чат_raw = str(текст_сообщения or "").strip()
@@ -406,39 +412,47 @@ async def выполнить_задачу_одной_сессии(
                     пользователь = await клиент.get_entity(цель_разобранная)
                     await клиент(InviteToChannelRequest(channel=канал, users=[пользователь]))
                     отправлено += 1
-                    журнал_аккаунта.append(f"[{телефон}] Приглашен {цель} в {целевой_чат_raw}")
+                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] Приглашен {цель} в {целевой_чат_raw}"], sent_delta=1)
 
                 elif модуль == "member_scraper":
                     сущность = await клиент.get_entity(цель_разобранная)
                     участники = await клиент.get_participants(сущность, limit=50)
-                    отправлено += 1
-                    журнал_аккаунта.append(f"[{телефон}] Участников в {цель}: {len(участники)}")
+                    lines = [f"[{телефон}] Участников в {цель}: {len(участники)}"]
                     for u in участники[:15]:
-                        журнал_аккаунта.append(f"  - id={u.id} | @{u.username or 'no_user'}")
+                        lines.append(f"  - id={u.id} | @{u.username or 'no_user'}")
+                    отправлено += 1
+                    обновить_состояние_джоба(job_id, new_logs=lines, sent_delta=1)
 
                 elif модуль in ("account_warmup", "tg_simulator"):
                     сущность = await клиент.get_entity(цель_разобранная)
                     сообщения = await клиент.get_messages(сущность, limit=3)
                     отправлено += 1
-                    журнал_аккаунта.append(f"[{телефон}] Активность на {цель}: сообщений {len(сообщения)}")
+                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] Активность на {цель}: сообщений {len(сообщения)}"], sent_delta=1)
 
                 elif модуль == "bot_block":
                     сущность = await клиент.get_entity(цель_разобранная)
                     await клиент.send_message(сущность, "/start")
                     отправлено += 1
-                    журнал_аккаунта.append(f"[{телефон}] Отправлен /start боту {цель}")
+                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] Отправлен /start боту {цель}"], sent_delta=1)
 
                 else:
                     сущность = await клиент.get_entity(цель_разобранная)
-                    msg_ids = await получить_id_сообщений_для_жалобы(
-                        клиент=клиент,
-                        сущность=сущность,
-                        указанный_msg_id=msg_id_из_ссылки,
-                        режим_сообщений=режим_сообщений,
-                        макс_сообщений=макс_сообщений,
-                    )
+                    msg_ids = []
+                    if режим_сообщений in ("last_message", "all_messages") or msg_id_из_ссылки is not None:
+                        try:
+                            msg_ids = await получить_id_сообщений_для_жалобы(
+                                клиент=клиент,
+                                сущность=сущность,
+                                указанный_msg_id=msg_id_из_ссылки,
+                                режим_сообщений=режим_сообщений,
+                                макс_сообщений=макс_сообщений,
+                            )
+                        except Exception:
+                            msg_ids = []
 
                     for p_idx, текст_причины in enumerate(причины_задачи):
+                        if джоб_остановлен(job_id):
+                            break
                         объект_причины = сопоставить_причину(текст_причины)
                         текст_жалобы = применить_spintax(текст_сообщения)
                         await клиент(
@@ -449,12 +463,11 @@ async def выполнить_задачу_одной_сессии(
                             )
                         )
                         отправлено += 1
-                        доп_инфо = f" | msgs={msg_ids}" if msg_ids else ""
+                        доп_инфо = f" | msgs={len(msg_ids)}" if msg_ids else ""
                         ok_msg = f"[{телефон}] Жалоба отправлена ({текст_причины}){доп_инфо}"
-                        журнал_аккаунта.append(ok_msg)
-                        print(f"[REPORT OK] {ok_msg} -> {цель}", flush=True)
+                        обновить_состояние_джоба(job_id, new_logs=[ok_msg], sent_delta=1)
 
-                        if p_idx < len(причины_задачи) - 1:
+                        if p_idx < len(причины_задачи) - 1 and not джоб_остановлен(job_id):
                             пауза = случайная_задержка(задержка_мин, задержка_макс)
                             if пауза > 0:
                                 await asyncio.sleep(пауза)
@@ -463,36 +476,30 @@ async def выполнить_задачу_одной_сессии(
                 ошибок += 1
                 if fw.seconds > макс_флуд_ожидание:
                     снят_из_за_флуда = True
-                    fw_msg = (
-                        f"[{телефон}] FloodWait {fw.seconds}с > макс. ожидания {макс_флуд_ожидание}с — "
-                        f"аккаунт снят с задачи"
-                    )
-                    журнал_аккаунта.append(fw_msg)
-                    print(f"[FLOODWAIT DROP] {fw_msg}", flush=True)
+                    fw_msg = f"[{телефон}] FloodWait {fw.seconds}с > {макс_флуд_ожидание}с — аккаунт снят с задачи"
+                    обновить_состояние_джоба(job_id, new_logs=[fw_msg], failed_delta=1)
                     break
                 else:
-                    fw_msg = f"[{телефон}] FloodWait {fw.seconds}с <= {макс_флуд_ожидание}с — ожидание и продолжение"
-                    журнал_аккаунта.append(fw_msg)
-                    print(f"[FLOODWAIT WAIT] {fw_msg}", flush=True)
+                    fw_msg = f"[{телефон}] FloodWait {fw.seconds}с <= {макс_флуд_ожидание}с — ожидание"
+                    обновить_состояние_джоба(job_id, new_logs=[fw_msg], failed_delta=1)
                     await asyncio.sleep(fw.seconds + 1)
 
             except Exception as ошибка:
                 ошибок += 1
                 err_msg = f"[{телефон}] Ошибка для {цель}: {type(ошибка).__name__}: {str(ошибка)}"
-                журнал_аккаунта.append(err_msg)
-                print(f"[TASK ERR] {err_msg}", flush=True)
+                обновить_состояние_джоба(job_id, new_logs=[err_msg], failed_delta=1)
 
-            if not снят_из_за_флуда and индекс < len(список_целей):
+            if not снят_из_за_флуда and not джоб_остановлен(job_id) and индекс < len(список_целей):
                 пауза = случайная_задержка(задержка_мин, задержка_макс)
                 if пауза > 0:
-                    журнал_аккаунта.append(f"[{телефон}] Пауза между репортами: {пауза}с")
+                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] Пауза: {пауза}с"])
                     await asyncio.sleep(пауза)
 
     except Exception as ошибка:
-        ошибок = max(1, len(список_целей))
+        err_cnt = max(1, len(список_целей))
+        ошибок += err_cnt
         conn_msg = f"[{телефон}] Ошибка подключения: {type(ошибка).__name__}: {str(ошибка)}"
-        журнал_аккаунта.append(conn_msg)
-        print(f"[CONN ERR] {conn_msg}", flush=True)
+        обновить_состояние_джоба(job_id, new_logs=[conn_msg], failed_delta=err_cnt)
     finally:
         if клиент is not None:
             try:
@@ -500,16 +507,11 @@ async def выполнить_задачу_одной_сессии(
             except Exception:
                 pass
 
-    return {
-        "phone": телефон,
-        "connected": подключено,
-        "sent": отправлено,
-        "failed": ошибок,
-        "logs": журнал_аккаунта,
-    }
+    return {"phone": телефон, "connected": подключено, "sent": отправлено, "failed": ошибок}
 
 
 async def выполнить_пакет_сессий(
+    job_id,
     модуль,
     api_id,
     api_hash,
@@ -526,10 +528,12 @@ async def выполнить_пакет_сессий(
     задержка_потока_макс,
     размер_пакета=5,
 ):
-    все_результаты = []
     безопасный_пакет = max(1, min(30, int(размер_пакета or 5)))
 
     for i in range(0, len(активные_аккаунты), безопасный_пакет):
+        if джоб_остановлен(job_id):
+            break
+
         пакет = активные_аккаунты[i:i + безопасный_пакет]
         задачи = []
         накопленная_задержка_старта = 0.0
@@ -537,6 +541,7 @@ async def выполнить_пакет_сессий(
         for idx_в_пакете, аккаунт in enumerate(пакет):
             задачи.append(
                 выполнить_задачу_одной_сессии(
+                    job_id=job_id,
                     модуль=модуль,
                     api_id=api_id,
                     api_hash=api_hash,
@@ -555,13 +560,27 @@ async def выполнить_пакет_сессий(
             if idx_в_пакете < len(пакет) - 1:
                 накопленная_задержка_старта += случайная_задержка(задержка_потока_мин, задержка_потока_макс)
 
-        результаты_пакета = await asyncio.gather(*задачи)
-        все_результаты.extend(результаты_пакета)
+        await asyncio.gather(*задачи)
 
-        if i + безопасный_пакет < len(активные_аккаунты):
+        if i + безопасный_пакет < len(активные_аккаунты) and not джоб_остановлен(job_id):
             await asyncio.sleep(1.0)
 
-    return все_результаты
+
+def запустить_джоб_в_фоне(job_id, params):
+    цикл_событий = asyncio.new_event_loop()
+    asyncio.set_event_loop(цикл_событий)
+    try:
+        цикл_событий.run_until_complete(выполнить_пакет_сессий(job_id=job_id, **params))
+        final_status = "stopped" if джоб_остановлен(job_id) else "completed"
+        обновить_состояние_джоба(job_id, status=final_status)
+    except Exception as ошибка:
+        print(f"[JOB FATAL {job_id}] {type(ошибка).__name__}: {ошибка}", flush=True)
+        обновить_состояние_джоба(job_id, new_logs=[f"[FATAL] {type(ошибка).__name__}: {ошибка}"], status="error", error=str(ошибка))
+    finally:
+        try:
+            цикл_событий.close()
+        except Exception:
+            pass
 
 
 @app.route("/")
@@ -581,6 +600,40 @@ def статус_апи():
         "env_configured": bool(api_id and api_hash and сессия_по_умолчанию),
         "accounts_count": len(аккаунты),
     })
+
+
+@app.route("/api/job/<job_id>", methods=["GET"])
+def статус_джоба(job_id):
+    after = max(0, int(request.args.get("after", 0) or 0))
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+        if not job:
+            return jsonify({"ok": False, "error": "Задача не найдена"}), 404
+        all_logs = job["logs"]
+        sliced_logs = all_logs[after:]
+        return jsonify({
+            "ok": True,
+            "job_id": job_id,
+            "status": job["status"],
+            "total_accounts": job["total_accounts"],
+            "connected_accounts": job["connected_accounts"],
+            "total_sent": job["total_sent"],
+            "total_failed": job["total_failed"],
+            "error": job["error"],
+            "logs": sliced_logs,
+            "next_index": len(all_logs),
+        })
+
+
+@app.route("/api/job/<job_id>/stop", methods=["POST"])
+def остановить_джоб(job_id):
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+        if not job:
+            return jsonify({"ok": False, "error": "Задача не найдена"}), 404
+        job["stop_requested"] = True
+        job["status"] = "stopping"
+    return jsonify({"ok": True})
 
 
 @app.route("/api/execute", methods=["POST"])
@@ -680,47 +733,40 @@ def выполнить_модуль_апи():
     задержка_потока_макс = max(задержка_потока_мин, float(данные.get("thread_delay_max", задержка_потока_мин) if данные.get("thread_delay_max") is not None else задержка_потока_мин))
     макс_одновременно = max(1, min(30, int(данные.get("max_concurrent", 5) or 5)))
 
-    print(
-        f"[API EXECUTE] module={модуль} accounts={len(нормализованные_аккаунты)} "
-        f"targets={len(цели)} reasons={len(список_причин)}",
-        flush=True,
-    )
+    job_id = str(uuid.uuid4())
+    with JOBS_LOCK:
+        JOBS[job_id] = {
+            "status": "running",
+            "stop_requested": False,
+            "total_accounts": len(нормализованные_аккаунты),
+            "connected_accounts": 0,
+            "total_sent": 0,
+            "total_failed": 0,
+            "error": None,
+            "logs": [],
+            "updated_at": time.time(),
+        }
 
-    цикл_событий = asyncio.new_event_loop()
-    asyncio.set_event_loop(цикл_событий)
-    try:
-        результаты = цикл_событий.run_until_complete(
-            выполнить_пакет_сессий(
-                модуль=модуль,
-                api_id=api_id,
-                api_hash=api_hash,
-                активные_аккаунты=нормализованные_аккаунты,
-                список_целей=цели,
-                список_причин=список_причин,
-                текст_сообщения=сообщение,
-                задержка_мин=задержка_мин,
-                задержка_макс=задержка_макс,
-                макс_флуд_ожидание=макс_флуд_ожидание,
-                режим_сообщений=режим_сообщений,
-                макс_сообщений=макс_сообщений,
-                задержка_потока_мин=задержка_потока_мин,
-                задержка_потока_макс=задержка_потока_макс,
-                размер_пакета=макс_одновременно,
-            )
-        )
-        всего_отправлено = sum(р.get("sent", 0) for р in результаты)
-        всего_ошибок = sum(р.get("failed", 0) for р in результаты)
-        return jsonify({
-            "ok": True,
-            "total_sent": всего_отправлено,
-            "total_failed": всего_ошибок,
-            "results": результаты,
-        })
-    except Exception as ошибка:
-        print(f"[API EXECUTE FATAL] {type(ошибка).__name__}: {ошибка}", flush=True)
-        return jsonify({"ok": False, "error": str(ошибка)}), 500
-    finally:
-        цикл_событий.close()
+    job_params = {
+        "модуль": модуль,
+        "api_id": api_id,
+        "api_hash": api_hash,
+        "активные_аккаунты": нормализованные_аккаунты,
+        "список_целей": цели,
+        "список_причин": список_причин,
+        "текст_сообщения": сообщение,
+        "задержка_мин": задержка_мин,
+        "задержка_макс": задержка_макс,
+        "макс_флуд_ожидание": макс_флуд_ожидание,
+        "режим_сообщений": режим_сообщений,
+        "макс_сообщений": макс_сообщений,
+        "задержка_потока_мин": задержка_потока_мин,
+        "задержка_потока_макс": задержка_потока_макс,
+        "размер_пакета": макс_одновременно,
+    }
+
+    threading.Thread(target=запустить_джоб_в_фоне, args=(job_id, job_params), daemon=True).start()
+    return jsonify({"ok": True, "job_id": job_id})
 
 
 if __name__ == "__main__":
