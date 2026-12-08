@@ -19,7 +19,11 @@ from telethon.tl.functions.channels import (
     InviteToChannelRequest,
 )
 from telethon.tl.functions.contacts import ImportContactsRequest, DeleteContactsRequest
-from telethon.tl.functions.messages import ImportChatInviteRequest, DeleteHistoryRequest
+from telethon.tl.functions.messages import (
+    ImportChatInviteRequest,
+    DeleteHistoryRequest,
+    SendMediaRequest,
+)
 from telethon.tl.types import (
     InputPhoneContact,
     InputReportReasonSpam,
@@ -31,6 +35,12 @@ from telethon.tl.types import (
     InputReportReasonPersonalDetails,
     InputReportReasonOther,
 )
+
+try:
+    from telethon.tl.types import InputMediaTodo, TodoItem, TodoList
+    HAS_TODO_MEDIA = True
+except ImportError:
+    HAS_TODO_MEDIA = False
 
 app = Flask(__name__)
 CORS(app)
@@ -91,7 +101,7 @@ JOBS_LOCK = threading.Lock()
 SPINTAX_PATTERN = re.compile(r"\{([^{}]+)\}")
 
 
-def применить_spintax(текст: str) -> str:
+def применить_spintax(текст: str, макс_длина: int = 2000) -> str:
     if not текст:
         return ""
     результат = str(текст)
@@ -103,7 +113,54 @@ def применить_spintax(текст: str) -> str:
         результат = новый
         if кол_во == 0:
             break
-    return результат[:100]
+    return результат[:макс_длина]
+
+
+async def отправить_сообщение_или_чекліст(клиент, сущность, базовый_текст: str, режим_чекліста: bool = False):
+    обработанный = применить_spintax(базовый_текст, макс_длина=2000).strip()
+    if not обработанный:
+        raise ValueError("Введите текст сообщения")
+
+    строки = [
+        re.sub(r"^[•\-\*►▪▸]+\s*", "", стр).strip()[:120]
+        for стр in обработанный.splitlines()
+        if re.sub(r"^[•\-\*►▪▸]+\s*", "", стр).strip()
+    ]
+
+    if режим_чекліста and HAS_TODO_MEDIA and len(строки) >= 1:
+        заголовок = строки[0][:80] if len(строки) > 1 else "Checklist"
+        элементы_списка = строки[1:] if len(строки) > 1 else строки
+        todo_items = [
+            TodoItem(id=idx + 1, title=текст_пункта)
+            for idx, текст_пункта in enumerate(элементы_списка[:30])
+        ]
+        try:
+            todo_obj = TodoList(
+                title=заголовок,
+                items=todo_items,
+                others_can_append=False,
+                others_can_complete=True,
+            )
+            media = InputMediaTodo(todo=todo_obj)
+            await клиент(SendMediaRequest(peer=сущность, media=media, message=""))
+            return "checklist"
+        except Exception:
+            try:
+                media_dict = InputMediaTodo(
+                    todo={
+                        "title": заголовок,
+                        "items": todo_items,
+                        "others_can_append": False,
+                        "others_can_complete": True,
+                    }
+                )
+                await клиент(SendMediaRequest(peer=сущность, media=media_dict, message=""))
+                return "checklist"
+            except Exception:
+                pass
+
+    await клиент.send_message(сущность, обработанный[:4096])
+    return "text"
 
 
 def случайная_задержка(мин_сек: float, макс_сек: float, резерв_сек: float = 0.0) -> float:
@@ -238,6 +295,7 @@ async def выполнить_задачу_одной_сессии(
     список_целей,
     список_причин,
     текст_сообщения,
+    режим_чекліста,
     задержка_мин,
     задержка_макс,
     макс_флуд_ожидание,
@@ -341,27 +399,33 @@ async def выполнить_задачу_одной_сессии(
 
             try:
                 if модуль in ("mass_dm_user", "mass_dm_id"):
-                    базовый_текст = str(текст_сообщения or "").strip()
-                    if not базовый_текст:
-                        raise ValueError("Введите текст сообщения")
                     сущность = await клиент.get_entity(цель_разобранная)
-                    await клиент.send_message(сущность, применить_spintax(базовый_текст))
+                    тип_отпр = await отправить_сообщение_или_чекліст(
+                        клиент=клиент,
+                        сущность=сущность,
+                        базовый_текст=str(текст_сообщения or ""),
+                        режим_чекліста=режим_чекліста,
+                    )
                     отправлено += 1
-                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] Сообщение отправлено -> {цель}"], sent_delta=1)
+                    метка = "Чек-лист отправлен" if тип_отпр == "checklist" else "Сообщение отправлено"
+                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] {метка} -> {цель}"], sent_delta=1)
 
                 elif модуль == "mass_dm_phone":
-                    базовый_текст = str(текст_сообщения or "").strip()
-                    if not базовый_текст:
-                        raise ValueError("Введите текст сообщения")
                     тел_очищ = str(цель_разобранная)
                     тел_очищ = тел_очищ if тел_очищ.startswith("+") else f"+{тел_очищ.lstrip('+')}"
                     контакт = InputPhoneContact(client_id=индекс, phone=тел_очищ, first_name="User", last_name="")
                     res_imp = await клиент(ImportContactsRequest([контакт]))
                     if not res_imp.users:
                         raise ValueError(f"Номер {тел_очищ} не найден в Telegram")
-                    await клиент.send_message(res_imp.users[0], применить_spintax(базовый_текст))
+                    тип_отпр = await отправить_сообщение_или_чекліст(
+                        клиент=клиент,
+                        сущность=res_imp.users[0],
+                        базовый_текст=str(текст_сообщения or ""),
+                        режим_чекліста=режим_чекліста,
+                    )
                     отправлено += 1
-                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] Сообщение отправлено по номеру -> {тел_очищ}"], sent_delta=1)
+                    метка = "Чек-лист отправлен по номеру" if тип_отпр == "checklist" else "Сообщение отправлено по номеру"
+                    обновить_состояние_джоба(job_id, new_logs=[f"[{телефон}] {метка} -> {тел_очищ}"], sent_delta=1)
 
                 elif модуль == "join_groups":
                     if "joinchat/" in цель or "/+" in цель:
@@ -454,7 +518,7 @@ async def выполнить_задачу_одной_сессии(
                         if джоб_остановлен(job_id):
                             break
                         объект_причины = сопоставить_причину(текст_причины)
-                        текст_жалобы = применить_spintax(текст_сообщения)
+                        текст_жалобы = применить_spintax(текст_сообщения, макс_длина=100)
                         await клиент(
                             ReportPeerRequest(
                                 peer=сущность,
@@ -519,6 +583,7 @@ async def выполнить_пакет_сессий(
     список_целей,
     список_причин,
     текст_сообщения,
+    режим_чекліста,
     задержка_мин,
     задержка_макс,
     макс_флуд_ожидание,
@@ -549,6 +614,7 @@ async def выполнить_пакет_сессий(
                     список_целей=список_целей,
                     список_причин=список_причин,
                     текст_сообщения=текст_сообщения,
+                    режим_чекліста=режим_чекліста,
                     задержка_мин=задержка_мин,
                     задержка_макс=задержка_макс,
                     макс_флуд_ожидание=макс_флуд_ожидание,
@@ -720,7 +786,10 @@ def выполнить_модуль_апи():
         единственная_причина = str(данные.get("reason") or "I don't like it").strip()
         список_причин = [единственная_причина]
 
-    сообщение = str(данные.get("message") or "")[:100]
+    режим_чекліста = bool(данные.get("checklist_mode", False))
+    макс_символов = 2000 if режим_чекліста else 100
+    сообщение = str(данные.get("message") or "")[:макс_символов]
+
     базовая_задержка = max(0.0, float(данные.get("delay", 1) or 0))
     задержка_мин = max(0.0, float(данные.get("delay_min", базовая_задержка) if данные.get("delay_min") is not None else базовая_задержка))
     задержка_макс = max(задержка_мин, float(данные.get("delay_max", задержка_мин) if данные.get("delay_max") is not None else задержка_мин))
@@ -755,6 +824,7 @@ def выполнить_модуль_апи():
         "список_целей": цели,
         "список_причин": список_причин,
         "текст_сообщения": сообщение,
+        "режим_чекліста": режим_чекліста,
         "задержка_мин": задержка_мин,
         "задержка_макс": задержка_макс,
         "макс_флуд_ожидание": макс_флуд_ожидание,
