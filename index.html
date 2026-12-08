@@ -933,8 +933,8 @@
         <div class="form-group">
           <label class="form-label">Задержка между репортами</label>
           <div class="two-col">
-            <input type="number" class="form-control" id="delayMin" value="5" min="0" max="600" placeholder="мин. 5" />
-            <input type="number" class="form-control" id="delayMax" value="10" min="0" max="600" placeholder="макс. 10" />
+            <input type="number" class="form-control" id="delayMin" value="2" min="0" max="600" placeholder="мин. 2" />
+            <input type="number" class="form-control" id="delayMax" value="5" min="0" max="600" placeholder="макс. 5" />
           </div>
         </div>
 
@@ -961,8 +961,8 @@
             <div class="form-group">
               <label class="form-label">Задержка</label>
               <div class="two-col">
-                <input type="number" class="form-control" id="threadDelayMin" value="1" min="0" max="300" placeholder="мин. 1" />
-                <input type="number" class="form-control" id="threadDelayMax" value="10" min="0" max="300" placeholder="макс. 10" />
+                <input type="number" class="form-control" id="threadDelayMin" value="0" min="0" max="300" placeholder="мин. 0" />
+                <input type="number" class="form-control" id="threadDelayMax" value="3" min="0" max="300" placeholder="макс. 3" />
               </div>
             </div>
           </div>
@@ -1055,7 +1055,10 @@
     let currentModuleId = "mass_reporter";
     let isSystemUpdateUnlocked = false;
     let isRunning = false;
+    let currentJobId = null;
+    let logCursor = 0;
     let timerInterval = null;
+    let pollTimeout = null;
     let systemConfig = {
       tg_api_id: "",
       tg_api_hash: "",
@@ -1431,6 +1434,66 @@
       return `${m}:${s}`;
     }
 
+    function resetUiAfterJob() {
+      if (pollTimeout) {
+        clearTimeout(pollTimeout);
+        pollTimeout = null;
+      }
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      isRunning = false;
+      currentJobId = null;
+      document.getElementById("btnStart").disabled = false;
+      document.getElementById("btnStop").disabled = true;
+    }
+
+    async function pollJobStatus(jobId) {
+      if (!isRunning || currentJobId !== jobId) return;
+      try {
+        const res = await fetch(`/api/job/${encodeURIComponent(jobId)}?after=${logCursor}`);
+        const rawText = await res.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch (e) {
+          appendLog("ПРЕД", `Сервер вернул не-JSON (${res.status}): ${rawText.slice(0, 120)}`, "log-warn");
+          pollTimeout = setTimeout(() => pollJobStatus(jobId), 2000);
+          return;
+        }
+
+        if (!res.ok || !data.ok) {
+          appendLog("ПРЕД", data.error || "Ошибка получения статуса задачи", "log-warn");
+          resetUiAfterJob();
+          return;
+        }
+
+        (data.logs || []).forEach(line => appendLog("ИНФО", line));
+        logCursor = data.next_index ?? logCursor;
+
+        const connAcc = data.connected_accounts ?? 0;
+        const totAcc = data.total_accounts ?? 0;
+        const sent = data.total_sent ?? 0;
+        const failed = data.total_failed ?? 0;
+
+        document.getElementById("metricAccount").textContent = `${connAcc} / ${totAcc}`;
+        document.getElementById("metricMessage").textContent = `${sent} / ${sent + failed}`;
+
+        if (data.status === "running" || data.status === "stopping") {
+          pollTimeout = setTimeout(() => pollJobStatus(jobId), 1500);
+        } else {
+          resetUiAfterJob();
+          appendLog("ОК", `Завершено: отправлено ${sent} | ошибок ${failed}`, "log-ok");
+        }
+      } catch (err) {
+        appendLog("ПРЕД", `Временная ошибка опроса: ${err.message}`, "log-warn");
+        if (isRunning && currentJobId === jobId) {
+          pollTimeout = setTimeout(() => pollJobStatus(jobId), 2500);
+        }
+      }
+    }
+
     async function startModule() {
       const selectedAccounts = accounts.filter(a => a.selected);
       if (selectedAccounts.length === 0) {
@@ -1455,7 +1518,7 @@
       const reasons = getSelectedReasons();
       const messageMode = document.getElementById("messageMode").value;
       const maxMessages = Math.max(1, Math.min(100, parseInt(document.getElementById("maxMessages").value || "20", 10)));
-      const delayMin = Math.max(0, parseFloat(document.getElementById("delayMin").value || "5"));
+      const delayMin = Math.max(0, parseFloat(document.getElementById("delayMin").value || "2"));
       const delayMax = Math.max(delayMin, parseFloat(document.getElementById("delayMax").value || String(delayMin)));
       const maxFloodWait = Math.max(1, parseInt(document.getElementById("maxFloodWait").value || "500", 10));
 
@@ -1471,6 +1534,7 @@
       }));
 
       isRunning = true;
+      logCursor = 0;
       document.getElementById("btnStart").disabled = true;
       document.getElementById("btnStop").disabled = false;
       document.getElementById("metricAccount").textContent = `0 / ${activeAccounts.length}`;
@@ -1513,43 +1577,40 @@
           })
         });
 
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          appendLog("ПРЕД", data.error || "Ошибка на сервере", "log-warn");
-          stopModule();
+        const rawText = await res.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch (e) {
+          appendLog("ПРЕД", `Ошибка старта (${res.status}): ${rawText.slice(0, 140)}`, "log-warn");
+          resetUiAfterJob();
           return;
         }
 
-        const results = data.results || [];
-        let connectedCount = 0;
-        results.forEach(r => {
-          if (r.connected) connectedCount++;
-          (r.logs || []).forEach(line => appendLog("ИНФО", line));
-        });
+        if (!res.ok || !data.ok || !data.job_id) {
+          appendLog("ПРЕД", data.error || "Ошибка запуска на сервере", "log-warn");
+          resetUiAfterJob();
+          return;
+        }
 
-        const sent = data.total_sent || 0;
-        const failed = data.total_failed || 0;
-        document.getElementById("metricAccount").textContent = `${connectedCount} / ${activeAccounts.length}`;
-        document.getElementById("metricMessage").textContent = `${sent} / ${sent + failed}`;
-
-        clearInterval(timerInterval);
-        isRunning = false;
-        document.getElementById("btnStart").disabled = false;
-        document.getElementById("btnStop").disabled = true;
-        appendLog("ОК", `Завершено: отправлено ${sent} | ошибок ${failed}`, "log-ok");
+        currentJobId = data.job_id;
+        pollTimeout = setTimeout(() => pollJobStatus(currentJobId), 800);
       } catch (err) {
         appendLog("ПРЕД", `Ошибка сети: ${err.message}`, "log-warn");
-        stopModule();
+        resetUiAfterJob();
       }
     }
 
-    function stopModule() {
-      isRunning = false;
-      clearInterval(timerInterval);
-      timerInterval = null;
-      document.getElementById("btnStart").disabled = false;
+    async function stopModule() {
+      if (!isRunning) return;
+      const jobIdToStop = currentJobId;
       document.getElementById("btnStop").disabled = true;
-      appendLog("ПРЕД", "Остановлено.", "log-warn");
+      appendLog("ПРЕД", "Запрос на остановку задачи...", "log-warn");
+      if (jobIdToStop) {
+        try {
+          await fetch(`/api/job/${encodeURIComponent(jobIdToStop)}/stop`, { method: "POST" });
+        } catch (e) {}
+      }
     }
 
     initReasons();
