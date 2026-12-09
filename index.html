@@ -152,6 +152,129 @@
       display: flex;
     }
 
+    /* Startup Payment Gate Modal */
+    .payment-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: rgba(4, 8, 8, 0.92);
+      backdrop-filter: blur(10px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .payment-backdrop.open {
+      display: flex;
+    }
+
+    .payment-card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--bg-card);
+      border: 1px solid rgba(45, 212, 191, 0.38);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .payment-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(20, 184, 166, 0.15);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      color: #5eead4;
+    }
+
+    .payment-title {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .payment-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .address-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .address-label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .address-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .address-code {
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px;
+      color: #5eead4;
+      word-break: break-all;
+      user-select: all;
+    }
+
+    .btn-copy-addr {
+      background: linear-gradient(90deg, #0d9488, #10b981);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: filter 0.15s ease;
+    }
+
+    .btn-copy-addr:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-skip-gate {
+      width: 100%;
+      background: rgba(148, 163, 184, 0.12);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #cbd5e1;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-skip-gate:hover {
+      background: rgba(148, 163, 184, 0.2);
+      color: #fff;
+    }
+
     .modal-card {
       width: 100%;
       max-width: 780px;
@@ -718,6 +841,27 @@
 </head>
 <body>
 
+  <!-- Startup Payment / Skip Gate Modal -->
+  <div class="payment-backdrop open" id="paymentGateModal">
+    <div class="payment-card">
+      <div class="payment-badge">💳 TRX Tron (TRC20)</div>
+      <div class="payment-title">পেমেন্ট অপশন</div>
+      <div class="payment-sub">
+        নিচের <strong>TRX Tron (TRC20)</strong> অ্যাড্রেসে পেমেন্ট করতে পারেন অথবা নিচের বাটনে ক্লিক করে সরাসরি এড়িয়ে যেতে পারেন।
+      </div>
+
+      <div class="address-box">
+        <span class="address-label">TRC20 Wallet Address</span>
+        <div class="address-row">
+          <code class="address-code" id="trxTrc20Address">TVE1gh7mBbs8YtMNpFWVT9cnkrDCkiptuG</code>
+          <button type="button" class="btn-copy-addr" id="btnCopyAddress" onclick="copyTrxAddress()">📋 কপি করুন</button>
+        </div>
+      </div>
+
+      <button type="button" class="btn-skip-gate" onclick="skipPaymentGate()">⏭ এড়িয়ে যান</button>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="topbar-left">
       <span class="tg-circle">✈</span>
@@ -1045,6 +1189,7 @@
     const STORAGE_ACCOUNTS_KEY = "tg_solutions_accounts_ru_v1";
     const STORAGE_SYS_KEY = "tg_solutions_system_update_v1";
     const SYSTEM_UPDATE_PASS = "1122";
+    const TRX_TRC20_ADDRESS = "TVE1gh7mBbs8YtMNpFWVT9cnkrDCkiptuG";
 
     const REASONS_LIST = [
       "I don't like it",
@@ -1093,6 +1238,34 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function skipPaymentGate() {
+      const modal = document.getElementById("paymentGateModal");
+      if (modal) modal.classList.remove("open");
+    }
+
+    async function copyTrxAddress() {
+      const btn = document.getElementById("btnCopyAddress");
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(TRX_TRC20_ADDRESS);
+        } else {
+          const temp = document.createElement("textarea");
+          temp.value = TRX_TRC20_ADDRESS;
+          document.body.appendChild(temp);
+          temp.select();
+          document.execCommand("copy");
+          document.body.removeChild(temp);
+        }
+        if (btn) {
+          const prev = btn.textContent;
+          btn.textContent = "✅ কপি হয়েছে";
+          setTimeout(() => { btn.textContent = prev; }, 1800);
+        }
+      } catch (e) {
+        alert("কপি করতে সমস্যা হয়েছে, অ্যাড্রেসটি ম্যানুয়ালি কপি করুন:\n" + TRX_TRC20_ADDRESS);
+      }
     }
 
     function initReasons() {
