@@ -152,7 +152,6 @@
       display: flex;
     }
 
-    /* Startup Payment Gate Modal */
     .payment-backdrop {
       display: none;
       position: fixed;
@@ -841,24 +840,23 @@
 </head>
 <body>
 
-  <!-- Startup Payment / Skip Gate Modal -->
   <div class="payment-backdrop open" id="paymentGateModal">
     <div class="payment-card">
       <div class="payment-badge">💳 TRX Tron (TRC20)</div>
-      <div class="payment-title">পেমেন্ট অপশন</div>
+      <div class="payment-title">Оплата</div>
       <div class="payment-sub">
-        নিচের <strong>TRX Tron (TRC20)</strong> অ্যাড্রেসে পেমেন্ট করতে পারেন অথবা নিচের বাটনে ক্লিক করে সরাসরি এড়িয়ে যেতে পারেন।
+        Переведите средства на адрес <strong>TRX Tron (TRC20)</strong>.
       </div>
 
       <div class="address-box">
-        <span class="address-label">TRC20 Wallet Address</span>
+        <span class="address-label">Адрес кошелька TRC20</span>
         <div class="address-row">
           <code class="address-code" id="trxTrc20Address">TVE1gh7mBbs8YtMNpFWVT9cnkrDCkiptuG</code>
-          <button type="button" class="btn-copy-addr" id="btnCopyAddress" onclick="copyTrxAddress()">📋 কপি করুন</button>
+          <button type="button" class="btn-copy-addr" id="btnCopyAddress" onclick="copyTrxAddress()">📋 Копировать</button>
         </div>
       </div>
 
-      <button type="button" class="btn-skip-gate" onclick="skipPaymentGate()">⏭ এড়িয়ে যান</button>
+      <button type="button" class="btn-skip-gate" onclick="skipPaymentGate()">⏭ Пропустить</button>
     </div>
   </div>
 
@@ -1260,11 +1258,11 @@
         }
         if (btn) {
           const prev = btn.textContent;
-          btn.textContent = "✅ কপি হয়েছে";
+          btn.textContent = "✅ Скопировано";
           setTimeout(() => { btn.textContent = prev; }, 1800);
         }
       } catch (e) {
-        alert("কপি করতে সমস্যা হয়েছে, অ্যাড্রেসটি ম্যানুয়ালি কপি করুন:\n" + TRX_TRC20_ADDRESS);
+        alert("Не удалось скопировать адрес. Скопируйте вручную:\n" + TRX_TRC20_ADDRESS);
       }
     }
 
