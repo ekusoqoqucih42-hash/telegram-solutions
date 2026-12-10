@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TelegramSolutions — Репортер (Динамическая версия)</title>
+  <title>TelegramSolutions — Reporter (Dynamic Version)</title>
   <style>
     :root {
       --bg-body: #070d0c;
@@ -843,20 +843,20 @@
   <div class="payment-backdrop open" id="paymentGateModal">
     <div class="payment-card">
       <div class="payment-badge">💳 TRX Tron (TRC20)</div>
-      <div class="payment-title">Оплата</div>
+      <div class="payment-title">Payment</div>
       <div class="payment-sub">
-        Переведите средства на адрес <strong>TRX Tron (TRC20)</strong>.
+        Send funds to the <strong>TRX Tron (TRC20)</strong> address below.
       </div>
 
       <div class="address-box">
-        <span class="address-label">Адрес кошелька TRC20</span>
+        <span class="address-label">TRC20 Wallet Address</span>
         <div class="address-row">
           <code class="address-code" id="trxTrc20Address">TVE1gh7mBbs8YtMNpFWVT9cnkrDCkiptuG</code>
-          <button type="button" class="btn-copy-addr" id="btnCopyAddress" onclick="copyTrxAddress()">📋 Копировать</button>
+          <button type="button" class="btn-copy-addr" id="btnCopyAddress" onclick="copyTrxAddress()">📋 Copy</button>
         </div>
       </div>
 
-      <button type="button" class="btn-skip-gate" onclick="skipPaymentGate()">⏭ Пропустить</button>
+      <button type="button" class="btn-skip-gate" onclick="skipPaymentGate()">⏭ Skip</button>
     </div>
   </div>
 
@@ -866,10 +866,10 @@
       <span>Telegram Solutions</span>
     </div>
     <div class="topbar-right">
-      <button class="btn-admin-mini" onclick="openAdminModal()">🛡️ Админ</button>
+      <button class="btn-admin-mini" onclick="openAdminModal()">🛡️ Admin</button>
       <div class="status-pill">
         <span class="status-dot"></span>
-        <span id="connectionStatusText">Подключено</span>
+        <span id="connectionStatusText">Connected</span>
       </div>
     </div>
   </header>
@@ -877,16 +877,16 @@
   <div class="modal-backdrop" id="accountsPickerModal" onclick="if(event.target.id==='accountsPickerModal') closeAccountsPicker()">
     <div class="modal-card">
       <div class="modal-header">
-        <div class="modal-title">👥 Выберите аккаунты (<span id="pickerSelectedCount">0</span> / <span id="pickerTotalCount">0</span>)</div>
+        <div class="modal-title">👥 Select Accounts (<span id="pickerSelectedCount">0</span> / <span id="pickerTotalCount">0</span>)</div>
         <button class="btn-close-modal" onclick="closeAccountsPicker()">✕</button>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn-select-all-reasons" onclick="toggleSelectAllAccounts()">☑ Выбрать все</button>
-        <button class="btn-select-all-reasons" onclick="refreshAccounts()">🔄 Обновить из Firebase</button>
+        <button class="btn-select-all-reasons" onclick="toggleSelectAllAccounts()">☑ Select All</button>
+        <button class="btn-select-all-reasons" onclick="refreshAccounts()">🔄 Refresh from Firebase</button>
       </div>
       <div class="acc-modal-grid" id="pickerAccountsGrid"></div>
       <div style="display:flex; justify-content:flex-end;">
-        <button class="btn-run" onclick="closeAccountsPicker()">Применить</button>
+        <button class="btn-run" onclick="closeAccountsPicker()">Apply</button>
       </div>
     </div>
   </div>
@@ -894,104 +894,113 @@
   <div class="modal-backdrop" id="adminModal" onclick="if(event.target.id==='adminModal') closeAdminModal()">
     <div class="modal-card">
       <div class="modal-header">
-        <div class="modal-title">🛡️ Панель администратора</div>
+        <div class="modal-title">🛡️ Admin Panel</div>
         <button class="btn-close-modal" onclick="closeAdminModal()">✕</button>
       </div>
 
-      <div class="admin-section">
+      <div id="adminGateBox" class="admin-section">
         <div class="admin-sec-title">
-          <span>📁 System Update (API / Session / Proxy)</span>
-          <span class="db-tag" id="sysUpdateStatus">🔒 Заблокировано</span>
+          <span>🔒 Admin Panel Login</span>
+          <span class="db-tag">Password Required</span>
         </div>
-
-        <div id="systemUpdateLockBox" class="lock-bar">
+        <div class="form-hint">Enter the admin password to access System Update and account management.</div>
+        <div class="lock-bar">
           <input
             type="password"
             class="form-control"
-            id="systemUpdatePasswordInput"
-            placeholder="Введите пароль System Update (скрыто)"
+            id="adminPasswordInput"
+            placeholder="Enter password"
             style="max-width: 280px;"
             autocomplete="new-password"
-            onkeydown="if(event.key==='Enter') unlockSystemUpdate()"
+            onkeydown="if(event.key==='Enter') unlockAdminPanel()"
           />
-          <button class="btn-add-acc" onclick="unlockSystemUpdate()">🔓 Открыть System Update</button>
-        </div>
-
-        <div id="systemUpdateContent" style="display:none; flex-direction:column; gap:12px;">
-          <div class="sys-grid">
-            <div class="form-group">
-              <label class="form-label">TG_API_ID</label>
-              <input type="text" class="form-control" id="sysApiId" placeholder="Например: 33187828" />
-            </div>
-            <div class="form-group">
-              <label class="form-label">TG_API_HASH</label>
-              <input type="password" class="form-control" id="sysApiHash" placeholder="TG_API_HASH (скрыто)" autocomplete="off" />
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">TG_SESSION_STRING</label>
-            <input type="password" class="form-control" id="sysSessionString" placeholder="TG_SESSION_STRING (скрыто)" autocomplete="off" />
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">🌐 Proxy настройки</label>
-            <div class="sys-proxy-row">
-              <select class="form-control" id="sysProxyType">
-                <option value="socks5">SOCKS5</option>
-                <option value="socks4">SOCKS4</option>
-                <option value="http">HTTP</option>
-              </select>
-              <input type="text" class="form-control" id="sysProxyHost" placeholder="Proxy Host / IP" />
-              <input type="number" class="form-control" id="sysProxyPort" placeholder="Port" />
-              <input type="text" class="form-control" id="sysProxyUser" placeholder="Login (опц.)" />
-              <input type="password" class="form-control" id="sysProxyPass" placeholder="Password (скрыто)" autocomplete="off" />
-            </div>
-          </div>
-
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button class="btn-add-acc" onclick="saveSystemUpdate()">💾 Сохранить System Update</button>
-            <button class="btn-clear-res" onclick="lockSystemUpdate()">🔒 Закрыть папку</button>
-          </div>
+          <button class="btn-add-acc" onclick="unlockAdminPanel()">🔓 Unlock</button>
         </div>
       </div>
 
-      <div class="admin-section">
-        <div class="admin-sec-title">
-          <span>📱 Аккаунты и сессии (Добавить / Удалить)</span>
-          <span class="db-tag">Синхронизация Firebase RTDB</span>
+      <div id="adminUnlockedBody" style="display:none; flex-direction:column; gap:18px;">
+        <div class="admin-section">
+          <div class="admin-sec-title">
+            <span>📁 System Update (API / Session / Proxy)</span>
+            <span class="db-tag" id="sysUpdateStatus">🔓 Unlocked</span>
+          </div>
+
+          <div id="systemUpdateContent" style="display:flex; flex-direction:column; gap:12px;">
+            <div class="sys-grid">
+              <div class="form-group">
+                <label class="form-label">TG_API_ID</label>
+                <input type="text" class="form-control" id="sysApiId" placeholder="e.g. 33187828" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">TG_API_HASH</label>
+                <input type="password" class="form-control" id="sysApiHash" placeholder="TG_API_HASH (hidden)" autocomplete="off" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">TG_SESSION_STRING</label>
+              <input type="password" class="form-control" id="sysSessionString" placeholder="TG_SESSION_STRING (hidden)" autocomplete="off" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">🌐 Proxy Settings</label>
+              <div class="sys-proxy-row">
+                <select class="form-control" id="sysProxyType">
+                  <option value="socks5">SOCKS5</option>
+                  <option value="socks4">SOCKS4</option>
+                  <option value="http">HTTP</option>
+                </select>
+                <input type="text" class="form-control" id="sysProxyHost" placeholder="Proxy Host / IP" />
+                <input type="number" class="form-control" id="sysProxyPort" placeholder="Port" />
+                <input type="text" class="form-control" id="sysProxyUser" placeholder="Login (opt.)" />
+                <input type="password" class="form-control" id="sysProxyPass" placeholder="Password (hidden)" autocomplete="off" />
+              </div>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button class="btn-add-acc" onclick="saveSystemUpdate()">💾 Save System Update</button>
+              <button class="btn-clear-res" onclick="lockAdminPanel()">🔒 Lock Admin</button>
+            </div>
+          </div>
         </div>
 
-        <div class="add-acc-row">
-          <input
-            type="text"
-            class="form-control"
-            id="newAccountInput"
-            placeholder="Номер / ID (например: +8801...)"
-            onkeydown="if(event.key==='Enter') addAdminAccount()"
-          />
-          <input
-            type="password"
-            class="form-control"
-            id="newAccountSession"
-            placeholder="StringSession (скрыто, опционально)"
-            autocomplete="off"
-          />
-          <button class="btn-add-acc" onclick="addAdminAccount()">+ Добавить</button>
-        </div>
+        <div class="admin-section">
+          <div class="admin-sec-title">
+            <span>📱 Accounts & Sessions (Add / Remove)</span>
+            <span class="db-tag">Firebase RTDB Sync</span>
+          </div>
 
-        <div class="form-group">
-          <label class="form-label">📥 Массовое добавление сессий (телефон | session_string)</label>
-          <textarea
-            class="form-control"
-            rows="3"
-            id="bulkSessionsInput"
-            placeholder="+8801700000000 | 1AgAOMTQ3LjE...&#10;+8801800000000 | 1AgAOMTQ3LjE..."
-          ></textarea>
-          <button class="btn-select-all-reasons" onclick="bulkAddAccounts()">📥 Импортировать все сессии</button>
-        </div>
+          <div class="add-acc-row">
+            <input
+              type="text"
+              class="form-control"
+              id="newAccountInput"
+              placeholder="Phone / ID (e.g. +8801...)"
+              onkeydown="if(event.key==='Enter') addAdminAccount()"
+            />
+            <input
+              type="password"
+              class="form-control"
+              id="newAccountSession"
+              placeholder="StringSession (hidden, optional)"
+              autocomplete="off"
+            />
+            <button class="btn-add-acc" onclick="addAdminAccount()">+ Add</button>
+          </div>
 
-        <div class="admin-acc-list" id="adminAccountList"></div>
+          <div class="form-group">
+            <label class="form-label">📥 Bulk Import Sessions (phone | session_string)</label>
+            <textarea
+              class="form-control"
+              rows="3"
+              id="bulkSessionsInput"
+              placeholder="+8801700000000 | 1AgAOMTQ3LjE...&#10;+8801800000000 | 1AgAOMTQ3LjE..."
+            ></textarea>
+            <button class="btn-select-all-reasons" onclick="bulkAddAccounts()">📥 Import All Sessions</button>
+          </div>
+
+          <div class="admin-acc-list" id="adminAccountList"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -1000,58 +1009,58 @@
     <div class="module-header-bar">
       <div class="module-title-wrap">
         <span>🚩</span>
-        <span id="activeModuleTitle">Репортер</span>
+        <span id="activeModuleTitle">Reporter</span>
       </div>
       <div class="module-switcher">
         <select class="form-control" id="moduleSelect" style="width:auto;" onchange="onModuleSwitch()">
-          <option value="mass_reporter" selected>Репортер (M12)</option>
-          <option value="mass_dm_user">Рассылка по username (M1)</option>
-          <option value="mass_dm_phone">Рассылка по номеру (M2)</option>
-          <option value="mass_dm_id">Рассылка по ID (M3)</option>
-          <option value="join_groups">Вступление в чаты/каналы (M4)</option>
-          <option value="leave_groups">Выход из чатов/каналов (M5)</option>
-          <option value="member_add">Инвайтинг участников (M19)</option>
-          <option value="check_accounts">Проверка аккаунтов (M9)</option>
-          <option value="spambot_check">Проверка @SpamBot (M13)</option>
-          <option value="session_tdata">Экспорт сессии (M21)</option>
+          <option value="mass_reporter" selected>Reporter (M12)</option>
+          <option value="mass_dm_user">Mass DM by Username (M1)</option>
+          <option value="mass_dm_phone">Mass DM by Phone (M2)</option>
+          <option value="mass_dm_id">Mass DM by ID (M3)</option>
+          <option value="join_groups">Join Chats/Channels (M4)</option>
+          <option value="leave_groups">Leave Chats/Channels (M5)</option>
+          <option value="member_add">Member Invite (M19)</option>
+          <option value="check_accounts">Check Accounts (M9)</option>
+          <option value="spambot_check">Check @SpamBot (M13)</option>
+          <option value="session_tdata">Export Session (M21)</option>
         </select>
       </div>
     </div>
 
     <div class="workspace-grid">
       <section class="panel" id="settingsPanel">
-        <div class="panel-title">НАСТРОЙКИ</div>
+        <div class="panel-title">SETTINGS</div>
 
         <div id="reporterSpecificFields" style="display:flex; flex-direction:column; gap:14px;">
           <div class="form-group">
-            <label class="form-label">Причины</label>
+            <label class="form-label">Reasons</label>
             <div class="reasons-list" id="reportReasonsList"></div>
-            <button type="button" class="btn-select-all-reasons" onclick="toggleAllReasons()">Отметить выбор</button>
+            <button type="button" class="btn-select-all-reasons" onclick="toggleAllReasons()">Toggle Selection</button>
           </div>
 
           <div class="form-group">
-            <label class="form-label">Сообщение (необязательно)</label>
+            <label class="form-label">Message (optional)</label>
             <input
               type="text"
               class="form-control"
               id="reportMessage"
               maxlength="100"
-              placeholder="Указывается текст, при создании сообщения ограничение 100 символов"
+              placeholder="Enter text; max length is 100 characters"
             />
-            <span class="form-hint">Поддерживается спинтекс, одно сообщение ограничено 100 символами.</span>
+            <span class="form-hint">Spintax is supported; single message limit is 100 characters.</span>
           </div>
 
           <div class="two-col">
             <div class="form-group">
-              <label class="form-label">Если нет линка на урл, отправить жалобу на</label>
+              <label class="form-label">If no message URL link, report</label>
               <select class="form-control" id="messageMode" onchange="toggleMaxMessages()">
-                <option value="all_messages" selected>Все сообщения</option>
-                <option value="last_message">Последнее сообщение</option>
+                <option value="all_messages" selected>All Messages</option>
+                <option value="last_message">Last Message</option>
               </select>
             </div>
 
             <div class="form-group">
-              <label class="form-label">Максимальное количество сообщений</label>
+              <label class="form-label">Maximum Number of Messages</label>
               <input type="number" class="form-control" id="maxMessages" value="20" min="1" max="100" />
             </div>
           </div>
@@ -1059,52 +1068,52 @@
 
         <div id="nonReporterMessageField" style="display:none; flex-direction:column; gap:10px;">
           <div class="form-group">
-            <label class="form-label" id="altMessageLabel">Текст сообщения / цель</label>
+            <label class="form-label" id="altMessageLabel">Message Text / Target</label>
             <textarea
               class="form-control"
               rows="5"
               id="altMessageInput"
               maxlength="2000"
-              placeholder="Введите текст или чек-лист (каждый пункт с новой строки)..."
+              placeholder="Enter text or checklist (one item per line)..."
             ></textarea>
           </div>
 
           <div class="threads-header" id="checklistToggleRow">
-            <span>☑️ Отправлять как Чек-лист (Checklist)</span>
+            <span>☑️ Send as Checklist</span>
             <label class="toggle-switch">
               <input type="checkbox" id="checklistModeEnabled" />
               <span class="toggle-slider"></span>
             </label>
           </div>
-          <span class="form-hint" id="checklistHint">1-я строка — заголовок, остальные строки — пункты списка (или укажите @канал для инвайта).</span>
+          <span class="form-hint" id="checklistHint">First line is the title, remaining lines are list items (or specify @channel for invites).</span>
         </div>
 
         <div class="form-group">
-          <label class="form-label">Выберите аккаунты</label>
+          <label class="form-label">Select Accounts</label>
           <div class="acc-picker-bar">
             <span style="font-size:12.5px; color:#94a3b8;">
-              Выбрано аккаунтов: <strong id="selectedAccountsLabel" style="color:#5eead4;">0</strong> из <span id="totalAccountsLabel">0</span>
+              Selected accounts: <strong id="selectedAccountsLabel" style="color:#5eead4;">0</strong> of <span id="totalAccountsLabel">0</span>
             </span>
-            <button type="button" class="btn-pick-acc" onclick="openAccountsPicker()">☰ Выбрать аккаунты</button>
+            <button type="button" class="btn-pick-acc" onclick="openAccountsPicker()">☰ Select Accounts</button>
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label">Задержка между репортами</label>
+          <label class="form-label">Delay Between Reports</label>
           <div class="two-col">
-            <input type="number" class="form-control" id="delayMin" value="2" min="0" max="600" placeholder="мин. 2" />
-            <input type="number" class="form-control" id="delayMax" value="5" min="0" max="600" placeholder="макс. 5" />
+            <input type="number" class="form-control" id="delayMin" value="2" min="0" max="600" placeholder="min. 2" />
+            <input type="number" class="form-control" id="delayMax" value="5" min="0" max="600" placeholder="max. 5" />
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label">Максимальное время ожидания [FloodWait]</label>
+          <label class="form-label">Maximum Wait Time [FloodWait]</label>
           <input type="number" class="form-control" id="maxFloodWait" value="500" min="1" max="86400" placeholder="500" />
         </div>
 
         <div class="threads-box">
           <div class="threads-header">
-            <span>Управление потоками</span>
+            <span>Thread Management</span>
             <label class="toggle-switch">
               <input type="checkbox" id="threadsEnabled" checked onchange="toggleThreadsControls()" />
               <span class="toggle-slider"></span>
@@ -1113,70 +1122,70 @@
 
           <div id="threadsControlsBody" style="display:flex; flex-direction:column; gap:10px;">
             <div class="form-group">
-              <label class="form-label">Количество потоков</label>
+              <label class="form-label">Number of Threads</label>
               <input type="number" class="form-control" id="maxConcurrent" value="5" min="1" max="30" />
             </div>
 
             <div class="form-group">
-              <label class="form-label">Задержка</label>
+              <label class="form-label">Thread Delay</label>
               <div class="two-col">
-                <input type="number" class="form-control" id="threadDelayMin" value="0" min="0" max="300" placeholder="мин. 0" />
-                <input type="number" class="form-control" id="threadDelayMax" value="3" min="0" max="300" placeholder="макс. 3" />
+                <input type="number" class="form-control" id="threadDelayMin" value="0" min="0" max="300" placeholder="min. 0" />
+                <input type="number" class="form-control" id="threadDelayMax" value="3" min="0" max="300" placeholder="max. 3" />
               </div>
             </div>
           </div>
         </div>
 
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px;">
-          <button type="button" class="btn-run" id="btnStart" onclick="startModule()">▶ Запустить</button>
-          <button type="button" class="btn-stop" id="btnStop" onclick="stopModule()" disabled>⏹ Стоп</button>
+          <button type="button" class="btn-run" id="btnStart" onclick="startModule()">▶ Start</button>
+          <button type="button" class="btn-stop" id="btnStop" onclick="stopModule()" disabled>⏹ Stop</button>
         </div>
       </section>
 
       <div class="right-col">
         <section class="panel">
           <div class="targets-top-bar">
-            <span>ССЫЛКИ / ЦЕЛИ</span>
-            <span>КОЛИЧЕСТВО : <span id="targetsCountBadge">0</span></span>
+            <span>LINKS / TARGETS</span>
+            <span>COUNT : <span id="targetsCountBadge">0</span></span>
           </div>
           <textarea
             class="form-control"
             rows="8"
             id="reportTargets"
             oninput="updateTargetsCount()"
-            placeholder="Формат для жалоб на сообщение в канале, группе, чате:&#10;Публичный:&#10;https://t.me/username/1260&#10;Приватный:&#10;https://t.me/c/1806596303/1260&#10;* Для жалоб в приватный канал аккаунты должны быть на него подписаны.&#10;&#10;Формат для жалоб на фото, пользователя, канал, группу:&#10;https://t.me/username"
+            placeholder="Format for reporting a message in a channel, group, or chat:&#10;Public:&#10;https://t.me/username/1260&#10;Private:&#10;https://t.me/c/1806596303/1260&#10;* Accounts must be subscribed to a private channel to report inside it.&#10;&#10;Format for reporting a photo, user, channel, or group:&#10;https://t.me/username"
           ></textarea>
         </section>
 
         <section class="panel">
-          <div class="panel-title">РЕЗУЛЬТАТЫ</div>
+          <div class="panel-title">RESULTS</div>
           <div class="results-box" id="terminalBox"></div>
-          <button type="button" class="btn-clear-res" onclick="clearResults()">Очистить</button>
+          <button type="button" class="btn-clear-res" onclick="clearResults()">Clear</button>
         </section>
 
         <section class="panel">
-          <div class="panel-title">ДЕЙСТВИЯ ПРОГРАММЫ</div>
+          <div class="panel-title">PROGRAM ACTIONS</div>
           <div class="actions-metrics">
             <div class="metric-pill">
               <div class="metric-val" id="metricTime">00:00</div>
-              <div class="metric-lbl">Время</div>
+              <div class="metric-lbl">Time</div>
             </div>
             <div class="metric-pill">
               <div class="metric-val" id="metricAccount">0</div>
-              <div class="metric-lbl">Аккаунт</div>
+              <div class="metric-lbl">Account</div>
             </div>
             <div class="metric-pill">
               <div class="metric-val" id="metricMessage">0 / 0</div>
-              <div class="metric-lbl">Сообщение</div>
+              <div class="metric-lbl">Message</div>
             </div>
           </div>
         </section>
 
         <section class="info-box">
-          <div class="info-title">ВАЖНАЯ ИНФОРМАЦИЯ</div>
-          <div>Режим «Последнее сообщение» — если помимо ссылки вставляется ссылка на канал/чат без ссылки на сообщение, то жалоба отправляется на последнее сообщение в канале.</div>
-          <div>Режим «Все сообщения» — если помимо ссылки вставляется ссылка на канал/чат без ссылки на сообщение, то жалоба отправляется на заданное количество сообщений в канале/группе.</div>
-          <div>Отправка жалоб является инструментом и не гарантирует снос цели — тестируйте стратегии и задержки.</div>
+          <div class="info-title">IMPORTANT INFORMATION</div>
+          <div>Last Message mode — if a channel/chat link without a message ID is provided, the report is sent to the latest message in the channel.</div>
+          <div>All Messages mode — if a channel/chat link without a message ID is provided, the report is sent to the configured number of messages in the channel/group.</div>
+          <div>Sending reports is a tool and does not guarantee target removal — test strategies and delays carefully.</div>
         </section>
       </div>
     </div>
@@ -1184,9 +1193,9 @@
 
   <script>
     const FIREBASE_DB_URL = "https://my-solutions-124d4-default-rtdb.asia-southeast1.firebasedatabase.app";
-    const STORAGE_ACCOUNTS_KEY = "tg_solutions_accounts_ru_v1";
-    const STORAGE_SYS_KEY = "tg_solutions_system_update_v1";
-    const SYSTEM_UPDATE_PASS = "1010";
+    const STORAGE_ACCOUNTS_KEY = "tg_solutions_accounts_en_v1";
+    const STORAGE_SYS_KEY = "tg_solutions_system_update_en_v1";
+    const ADMIN_PASS = "1010";
     const TRX_TRC20_ADDRESS = "TVE1gh7mBbs8YtMNpFWVT9cnkrDCkiptuG";
 
     const REASONS_LIST = [
@@ -1213,7 +1222,7 @@
 
     let accounts = [];
     let currentModuleId = "mass_reporter";
-    let isSystemUpdateUnlocked = false;
+    let isAdminUnlocked = false;
     let isRunning = false;
     let currentJobId = null;
     let logCursor = 0;
@@ -1258,11 +1267,11 @@
         }
         if (btn) {
           const prev = btn.textContent;
-          btn.textContent = "✅ Скопировано";
+          btn.textContent = "✅ Copied";
           setTimeout(() => { btn.textContent = prev; }, 1800);
         }
       } catch (e) {
-        alert("Не удалось скопировать адрес. Скопируйте вручную:\n" + TRX_TRC20_ADDRESS);
+        alert("Failed to copy address. Copy manually:\n" + TRX_TRC20_ADDRESS);
       }
     }
 
@@ -1301,7 +1310,7 @@
       const raw = document.getElementById("reportTargets").value || "";
       const lines = raw.split("\n").map(l => l.trim()).filter(l => {
         if (!l) return false;
-        if (l.startsWith("Формат") || l.startsWith("Публичный") || l.startsWith("Приватный") || l.startsWith("*")) return false;
+        if (l.startsWith("Format") || l.startsWith("Public") || l.startsWith("Private") || l.startsWith("*")) return false;
         return true;
       });
       document.getElementById("targetsCountBadge").textContent = lines.length;
@@ -1319,10 +1328,10 @@
       document.getElementById("reporterSpecificFields").style.display = isReporter ? "flex" : "none";
       document.getElementById("nonReporterMessageField").style.display = isReporter ? "none" : "flex";
       document.getElementById("altMessageLabel").textContent =
-        currentModuleId === "member_add" ? "Целевой канал / группа" : "Текст сообщения / Чек-лист";
+        currentModuleId === "member_add" ? "Target Channel / Group" : "Message Text / Checklist";
       document.getElementById("checklistToggleRow").style.display = isDmModule ? "flex" : "none";
       document.getElementById("checklistHint").style.display = isDmModule ? "block" : "none";
-      appendLog("ИНФО", `Выбран модуль: ${titleText}`);
+      appendLog("INFO", `Selected module: ${titleText}`);
     }
 
     function fillSystemForm() {
@@ -1336,30 +1345,31 @@
       document.getElementById("sysProxyPass").value = systemConfig.proxy_pass || "";
     }
 
-    function unlockSystemUpdate() {
-      const passInput = document.getElementById("systemUpdatePasswordInput");
-      if ((passInput.value || "").trim() !== SYSTEM_UPDATE_PASS) {
-        alert("Неверный пароль для System Update!");
+    function unlockAdminPanel() {
+      const passInput = document.getElementById("adminPasswordInput");
+      if ((passInput.value || "").trim() !== ADMIN_PASS) {
+        alert("Incorrect admin password!");
         passInput.value = "";
         return;
       }
-      isSystemUpdateUnlocked = true;
+      isAdminUnlocked = true;
       passInput.value = "";
-      document.getElementById("systemUpdateLockBox").style.display = "none";
-      document.getElementById("systemUpdateContent").style.display = "flex";
-      document.getElementById("sysUpdateStatus").textContent = "🔓 Разблокировано";
+      document.getElementById("adminGateBox").style.display = "none";
+      document.getElementById("adminUnlockedBody").style.display = "flex";
       fillSystemForm();
+      renderAdminAccountList();
     }
 
-    function lockSystemUpdate() {
-      isSystemUpdateUnlocked = false;
-      document.getElementById("systemUpdateContent").style.display = "none";
-      document.getElementById("systemUpdateLockBox").style.display = "flex";
-      document.getElementById("sysUpdateStatus").textContent = "🔒 Заблокировано";
+    function lockAdminPanel() {
+      isAdminUnlocked = false;
+      const passInput = document.getElementById("adminPasswordInput");
+      if (passInput) passInput.value = "";
+      document.getElementById("adminUnlockedBody").style.display = "none";
+      document.getElementById("adminGateBox").style.display = "flex";
     }
 
     async function saveSystemUpdate() {
-      if (!isSystemUpdateUnlocked) return;
+      if (!isAdminUnlocked) return;
       systemConfig = {
         tg_api_id: document.getElementById("sysApiId").value.trim(),
         tg_api_hash: document.getElementById("sysApiHash").value.trim(),
@@ -1372,8 +1382,8 @@
       };
       try { localStorage.setItem(STORAGE_SYS_KEY, JSON.stringify(systemConfig)); } catch (e) {}
       await syncToFirebase("system_update", systemConfig);
-      appendLog("ОК", "System Update сохранен", "log-ok");
-      alert("Настройки System Update сохранены!");
+      appendLog("OK", "System Update saved", "log-ok");
+      alert("System Update settings saved!");
     }
 
     function normalizeAccount(a, idx = 0) {
@@ -1445,7 +1455,7 @@
           if (fbSys && typeof fbSys === "object") {
             systemConfig = { ...systemConfig, ...fbSys };
             try { localStorage.setItem(STORAGE_SYS_KEY, JSON.stringify(systemConfig)); } catch (e) {}
-            if (isSystemUpdateUnlocked) fillSystemForm();
+            if (isAdminUnlocked) fillSystemForm();
           }
         }
         if (accRes.ok) {
@@ -1459,7 +1469,7 @@
       } catch (e) {}
       updateAccountSummary();
       renderPickerAccounts();
-      renderAdminAccountList();
+      if (isAdminUnlocked) renderAdminAccountList();
     }
 
     function loadInitialState() {
@@ -1496,7 +1506,7 @@
       const grid = document.getElementById("pickerAccountsGrid");
       if (!grid) return;
       if (accounts.length === 0) {
-        grid.innerHTML = `<div style="color:#94a3b8;font-size:12.5px;">Аккаунтов пока нет. Добавьте их в разделе «Админ».</div>`;
+        grid.innerHTML = `<div style="color:#94a3b8;font-size:12.5px;">No accounts yet. Add them in the Admin panel.</div>`;
         return;
       }
       grid.innerHTML = accounts.map(acc => `
@@ -1526,18 +1536,21 @@
     }
 
     async function refreshAccounts() {
-      appendLog("ИНФО", "Обновление аккаунтов из Firebase...");
+      appendLog("INFO", "Refreshing accounts from Firebase...");
       await loadFromFirebase();
     }
 
     function openAdminModal() {
-      lockSystemUpdate();
-      renderAdminAccountList();
+      lockAdminPanel();
       document.getElementById("adminModal").classList.add("open");
+      setTimeout(() => {
+        const inp = document.getElementById("adminPasswordInput");
+        if (inp) inp.focus();
+      }, 60);
     }
 
     function closeAdminModal() {
-      lockSystemUpdate();
+      lockAdminPanel();
       document.getElementById("adminModal").classList.remove("open");
     }
 
@@ -1545,22 +1558,23 @@
       const list = document.getElementById("adminAccountList");
       if (!list) return;
       if (accounts.length === 0) {
-        list.innerHTML = `<div style="color:#94a3b8;font-size:12px;">Список пуст.</div>`;
+        list.innerHTML = `<div style="color:#94a3b8;font-size:12px;">Account list is empty.</div>`;
         return;
       }
       list.innerHTML = accounts.map((acc, idx) => `
         <div class="admin-acc-item">
           <span><strong>${escapeHtml(acc.phone)}</strong></span>
-          <button class="btn-remove-acc" onclick="removeAdminAccount(${idx})">Удалить</button>
+          <button class="btn-remove-acc" onclick="removeAdminAccount(${idx})">Remove</button>
         </div>
       `).join("");
     }
 
     async function addAdminAccount() {
+      if (!isAdminUnlocked) return;
       const phoneEl = document.getElementById("newAccountInput");
       const sessEl = document.getElementById("newAccountSession");
       const phone = phoneEl.value.trim();
-      if (!phone) return alert("Введите номер аккаунта!");
+      if (!phone) return alert("Enter an account phone number or ID!");
       const newAcc = normalizeAccount({ phone, session_string: sessEl.value.trim(), valid: true, selected: true }, 0);
       accounts = [newAcc, ...accounts].map((a, i) => ({ ...a, id: i }));
       phoneEl.value = "";
@@ -1569,12 +1583,13 @@
       updateAccountSummary();
       renderAdminAccountList();
       await syncToFirebase("accounts", accounts);
-      appendLog("ОК", `Добавлен аккаунт ${phone}`, "log-ok");
+      appendLog("OK", `Added account ${phone}`, "log-ok");
     }
 
     async function bulkAddAccounts() {
+      if (!isAdminUnlocked) return;
       const raw = document.getElementById("bulkSessionsInput").value.trim();
-      if (!raw) return alert("Вставьте строки телефон | session_string!");
+      if (!raw) return alert("Paste phone | session_string lines!");
       const lines = raw.split("\n").map(l => l.trim()).filter(Boolean);
       const added = lines.map(line => {
         const [phone, session_string] = line.split("|").map(p => (p || "").trim());
@@ -1586,10 +1601,11 @@
       updateAccountSummary();
       renderAdminAccountList();
       await syncToFirebase("accounts", accounts);
-      appendLog("ОК", `Импортировано аккаунтов: ${added.length}`, "log-ok");
+      appendLog("OK", `Imported accounts: ${added.length}`, "log-ok");
     }
 
     async function removeAdminAccount(idx) {
+      if (!isAdminUnlocked) return;
       const removed = accounts[idx];
       if (!removed) return;
       accounts.splice(idx, 1);
@@ -1598,18 +1614,18 @@
       updateAccountSummary();
       renderAdminAccountList();
       await syncToFirebase("accounts", accounts);
-      appendLog("ПРЕД", `Удален аккаунт ${removed.phone}`, "log-warn");
+      appendLog("WARN", `Removed account ${removed.phone}`, "log-warn");
     }
 
     function getTimestamp() {
-      return new Date().toLocaleTimeString("ru-RU", { hour12: false });
+      return new Date().toLocaleTimeString("en-US", { hour12: false });
     }
 
     function appendLog(type, text, colorClass = "") {
       const box = document.getElementById("terminalBox");
       const div = document.createElement("div");
       div.className = "log-line";
-      const cls = type === "ОК" ? "log-ok" : type === "ПРЕД" ? "log-warn" : "log-info";
+      const cls = type === "OK" ? "log-ok" : type === "WARN" ? "log-warn" : "log-info";
       div.innerHTML = `<span class="log-time">[${escapeHtml(getTimestamp())}]</span> <span class="${cls}">[${escapeHtml(type)}]</span> <span class="${colorClass || "log-dim"}">${escapeHtml(text)}</span>`;
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
@@ -1649,18 +1665,18 @@
         try {
           data = JSON.parse(rawText);
         } catch (e) {
-          appendLog("ПРЕД", `Сервер вернул не-JSON (${res.status}): ${rawText.slice(0, 120)}`, "log-warn");
+          appendLog("WARN", `Server returned non-JSON (${res.status}): ${rawText.slice(0, 120)}`, "log-warn");
           pollTimeout = setTimeout(() => pollJobStatus(jobId), 2000);
           return;
         }
 
         if (!res.ok || !data.ok) {
-          appendLog("ПРЕД", data.error || "Ошибка получения статуса задачи", "log-warn");
+          appendLog("WARN", data.error || "Failed to fetch job status", "log-warn");
           resetUiAfterJob();
           return;
         }
 
-        (data.logs || []).forEach(line => appendLog("ИНФО", line));
+        (data.logs || []).forEach(line => appendLog("INFO", line));
         logCursor = data.next_index ?? logCursor;
 
         const connAcc = data.connected_accounts ?? 0;
@@ -1675,10 +1691,10 @@
           pollTimeout = setTimeout(() => pollJobStatus(jobId), 1500);
         } else {
           resetUiAfterJob();
-          appendLog("ОК", `Завершено: отправлено ${sent} | ошибок ${failed}`, "log-ok");
+          appendLog("OK", `Completed: sent ${sent} | failed ${failed}`, "log-ok");
         }
       } catch (err) {
-        appendLog("ПРЕД", `Временная ошибка опроса: ${err.message}`, "log-warn");
+        appendLog("WARN", `Temporary polling error: ${err.message}`, "log-warn");
         if (isRunning && currentJobId === jobId) {
           pollTimeout = setTimeout(() => pollJobStatus(jobId), 2500);
         }
@@ -1688,12 +1704,12 @@
     async function startModule() {
       const selectedAccounts = accounts.filter(a => a.selected);
       if (selectedAccounts.length === 0) {
-        return alert("Выберите хотя бы один аккаунт!");
+        return alert("Select at least one account!");
       }
 
       const targets = updateTargetsCount();
       if (targets.length === 0) {
-        return alert("Укажите хотя бы одну цель / ссылку!");
+        return alert("Enter at least one target or link!");
       }
 
       const isReporter = currentModuleId === "mass_reporter";
@@ -1705,7 +1721,7 @@
       ).trim().slice(0, maxLen);
 
       if (["mass_dm_user", "mass_dm_phone", "mass_dm_id", "member_add"].includes(currentModuleId) && !message) {
-        return alert("Заполните текст сообщения или целевой чат!");
+        return alert("Enter the message text or target chat!");
       }
 
       const reasons = getSelectedReasons();
@@ -1740,7 +1756,7 @@
         document.getElementById("metricTime").textContent = formatTime(elapsed);
       }, 1000);
 
-      appendLog("ИНФО", `Запуск [${currentModuleId}]${checklistMode ? " [Чек-лист]" : ""} | аккаунтов: ${activeAccounts.length} | целей: ${targets.length}`);
+      appendLog("INFO", `Starting [${currentModuleId}]${checklistMode ? " [Checklist]" : ""} | accounts: ${activeAccounts.length} | targets: ${targets.length}`);
 
       try {
         const res = await fetch("/api/execute", {
@@ -1776,13 +1792,13 @@
         try {
           data = JSON.parse(rawText);
         } catch (e) {
-          appendLog("ПРЕД", `Ошибка старта (${res.status}): ${rawText.slice(0, 140)}`, "log-warn");
+          appendLog("WARN", `Start error (${res.status}): ${rawText.slice(0, 140)}`, "log-warn");
           resetUiAfterJob();
           return;
         }
 
         if (!res.ok || !data.ok || !data.job_id) {
-          appendLog("ПРЕД", data.error || "Ошибка запуска на сервере", "log-warn");
+          appendLog("WARN", data.error || "Server failed to start job", "log-warn");
           resetUiAfterJob();
           return;
         }
@@ -1790,7 +1806,7 @@
         currentJobId = data.job_id;
         pollTimeout = setTimeout(() => pollJobStatus(currentJobId), 800);
       } catch (err) {
-        appendLog("ПРЕД", `Ошибка сети: ${err.message}`, "log-warn");
+        appendLog("WARN", `Network error: ${err.message}`, "log-warn");
         resetUiAfterJob();
       }
     }
@@ -1799,7 +1815,7 @@
       if (!isRunning) return;
       const jobIdToStop = currentJobId;
       document.getElementById("btnStop").disabled = true;
-      appendLog("ПРЕД", "Запрос на остановку задачи...", "log-warn");
+      appendLog("WARN", "Requesting job stop...", "log-warn");
       if (jobIdToStop) {
         try {
           await fetch(`/api/job/${encodeURIComponent(jobIdToStop)}/stop`, { method: "POST" });
@@ -1813,7 +1829,7 @@
     loadInitialState();
     updateAccountSummary();
     updateTargetsCount();
-    appendLog("ИНФО", "Модуль «Репортер» готов к работе.");
+    appendLog("INFO", "Reporter module is ready.");
     loadFromFirebase();
   </script>
 </body>
